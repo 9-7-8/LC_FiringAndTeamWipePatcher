@@ -196,7 +196,7 @@ static class Program
         Check("but the same mod's other choices can be", (broken.Find("wipe.scrap", "each")?.Mod).ToString(), "SaveOurLoot");
         broken.Deciding = "SaveOurLoot";
         broken.Settings["SaveOurLoot|EquipmentLoss|EquipmentLossEnabled"] = "true";
-        Check("if it's already set to that, it doesn't say it works", broken.Now("wipe.gear"), "Not sure: another mod might be stopping it");
+        Check("if it's already set to that, it doesn't say it works", broken.Now("wipe.gear"), "Not sure: it might not work properly here");
         Check("and it can be fixed by picking something else", broken.Show("wipe.gear", "all"),
             "SaveOurLoot: All of it is kept, like the normal game {EquipmentLoss|EquipmentLossEnabled=false} []");
 

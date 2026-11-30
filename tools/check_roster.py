@@ -152,6 +152,8 @@ washing, washing_version = consts.get('Washing'), re.search(r'WashingVersion = "
 for mod, version in re.findall(r'new LosesGear \{ Mod = "([^"]+)", Version = "([^"]+)"', connections):
     m = mods.get(mod, {})
     in_code.add((m.get('harmony', m.get('plugin')), version, washing, washing_version and washing_version[1]))
+if place := re.search(r'const string Rebuyer = "([^"]+)", RebuyerVersion = "([^"]+)"', connections):
+    in_code.add((place[1], place[2], None, None))
 if not in_code:
     problems.append('found no fixes in Connections.cs: the code has changed, so this check needs updating')
 in_roster = set()
@@ -159,14 +161,18 @@ for line in lines:
     for choice, e in entries(line):
         if 'fix' in e and e['mod'] in mods:
             fix = e['fix']
+            if set(fix) == {'version'}:
+                m = mods[e['mod']]
+                in_roster.add((m.get('harmony', m['plugin']), fix['version'], None, None))
+                continue
             if fix.get('with') not in mods or not fix.get('version') or not fix.get('other'):
                 problems.append(f"{line['id']} / {e['mod']}: its fix needs the other mod and both versions")
                 continue
             m = mods[e['mod']]
             in_roster.add((m.get('harmony', m['plugin']), fix['version'], mods[fix['with']]['plugin'], fix['other']))
-for x in sorted(in_roster - in_code):
+for x in sorted(in_roster - in_code, key=str):
     problems.append(f"the roster has a fix that isn't in Connections.cs: {x}")
-for x in sorted(in_code - in_roster):
+for x in sorted(in_code - in_roster, key=str):
     problems.append(f"Connections.cs has a fix that isn't in the roster: {x}")
 
 # what can be chosen separately has to match Splitting.cs

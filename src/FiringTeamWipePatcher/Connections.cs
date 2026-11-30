@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using Unity.Netcode;
+using UnityEngine;
 
 namespace FiringTeamWipePatcher
 {
@@ -50,11 +51,69 @@ namespace FiringTeamWipePatcher
         /// <summary>Whether something in the roster can work here. If another mod would break it, we have to know how to fix it.</summary>
         internal static bool Works(RosterEntry entry)
         {
-            var other = entry.Fix == null ? null : OtherMods.Installed(entry.Fix.With);
+            if (entry.Fix == null) return true;
+            if (entry.Fix.With == null) // it always needs our fix
+                return Settings.Enabled.Value && !placeFailed && OtherMods.Installed(entry.Mod)?.Metadata.Version.ToString() == entry.Fix.Version;
+            var other = OtherMods.Installed(entry.Fix.With);
             if (other == null) return true;
             return Settings.Enabled.Value && other.Metadata.Version.ToString() == entry.Fix.Other
                 && OtherMods.Installed(entry.Mod)?.Metadata.Version.ToString() == entry.Fix.Version && !(gearFailed && Gear.Any(g => g.Mod == entry.Mod));
         }
+
+        // ---------------- PersistentPurchasesRewritten: where furniture goes ----------------
+
+        const string Rebuyer = "PersistentPurchasesRewritten", RebuyerVersion = "1.0.0", PlacePatch = Plugin.Guid + ".place";
+
+        static bool placeFailed;
+
+        static Decider RebuyerMod => Deciders.All.First(d => d.Owner == Rebuyer);
+
+        /// <summary>Its own patch that saves what the crew owns, just before they're fired.</summary>
+        static MethodInfo SavesOwned => Deciders.PatchesOn(Deciders.FiredSequence).Where(p => p.patch.owner == Rebuyer).Select(p => p.patch.PatchMethod).FirstOrDefault();
+
+        static bool PlaceIsOn(MethodInfo method) => Harmony.GetPatchInfo(method)?.Postfixes.Any(p => p.owner == PlacePatch) == true;
+
+        /// <summary>The game uses (0, 0, 0) for furniture that has never been moved, and ignores it. PersistentPurchasesRewritten
+        /// puts the furniture there, which is outside the ship. So for that furniture, this skips putting it back, and it
+        /// stays where the game puts it. Found in game tests on 2026-11-30.</summary>
+        static void ApplyPlace(bool on)
+        {
+            var method = SavesOwned;
+            if (method == null || placeFailed) return;
+            bool needed = on && Deciders.Supported(RebuyerMod);
+            string version = Deciders.PluginOf(RebuyerMod)?.Metadata.Version.ToString();
+            if (needed && version != RebuyerVersion)
+            {
+                Support.Warn($"{RebuyerMod.Name} {version} isn't supported, so it might put furniture outside the ship. We only know how to fix {RebuyerVersion}.");
+                needed = false;
+            }
+            if (needed == PlaceIsOn(method)) return;
+            var harmony = new Harmony(PlacePatch);
+            try
+            {
+                if (needed) harmony.Patch(method, postfix: new HarmonyMethod(typeof(Connections), nameof(KeepUnmoved)));
+                else harmony.Unpatch(method, AccessTools.Method(typeof(Connections), nameof(KeepUnmoved)));
+                Plugin.Log.LogInfo($"{RebuyerMod.Name}: {(needed ? "furniture that hasn't been moved stays where the game puts it" : "it decides where all its furniture goes again")}");
+            }
+            catch (Exception e)
+            {
+                placeFailed = true;
+                Plugin.Log.LogError($"Couldn't change where {RebuyerMod.Name} puts furniture: {e}");
+                Support.Warn($"Couldn't change where {RebuyerMod.Name} puts furniture, so some might end up outside the ship. Restart the game, and check the log.");
+            }
+        }
+
+        /// <summary>After it has saved what the crew owns. It only puts furniture back if its copy says IsPlaceable, and doesn't use
+        /// that for anything else. These are copies, so the game's own list isn't changed.</summary>
+        static void KeepUnmoved() => Safety.Try("keeping furniture in place", () =>
+        {
+            var saved = SavesOwned?.DeclaringType.Assembly.GetType("PersistentPurchasesRewritten.SavedUnlockables", true)
+                .GetProperty("unlockablesStore").GetValue(null) as Dictionary<int, UnlockableItem>;
+            if (saved == null) return; // only the host saves them
+            foreach (var item in saved.Values.Where(i => i.unlockableType == 1 && i.placedPosition == Vector3.zero)) item.IsPlaceable = false;
+        });
+
+        // ---------------- LethalWashing: gear ----------------
 
         static MethodInfo WashingCheck => Deciders.PatchesOn(Despawn).Where(p => p.kind == Deciders.Kind.Prefix && p.patch.owner == Washing)
             .Select(p => p.patch.PatchMethod).FirstOrDefault(m => m.ReturnType == typeof(bool));
@@ -138,6 +197,7 @@ namespace FiringTeamWipePatcher
                 }
             }
             ApplyGear(on);
+            ApplyPlace(on);
         }
 
         static void Move(Decider decider, RunFirst link, Patch patch, bool first)

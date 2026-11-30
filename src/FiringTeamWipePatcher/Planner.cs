@@ -65,7 +65,7 @@ namespace FiringTeamWipePatcher
         internal bool Blocked => Status == "blocked";
     }
 
-    /// <summary>With that other mod installed, this only works with our fix, and only for these exact plugin versions.</summary>
+    /// <summary>This only works with our fix, and only for these exact plugin versions. If it has 'with', it only needs the fix while that other mod is installed.</summary>
     internal class RosterFix
     {
         public string With { get; set; }
@@ -209,7 +209,7 @@ namespace FiringTeamWipePatcher
             // if more than one fits, use the one that says the most about its settings
             var (choice, entry) = entries.Where(x => x.entry.Set.All(v => Matches(s.Mod, v.Key, v.Value, s.Set)))
                 .OrderByDescending(x => x.entry.Set.Count).FirstOrDefault();
-            if (entry != null && !works(entry)) return new Outcome { Text = "Not sure: another mod might be stopping it" };
+            if (entry != null && !works(entry)) return new Outcome { Text = "Not sure: it might not work properly here" };
             return entry == null ? new Outcome { Text = "Not sure: it depends on the mod's other settings" }
                 : new Outcome { Choice = choice, Entry = entry, Text = Describe(choice, entry, s.Set) };
         }

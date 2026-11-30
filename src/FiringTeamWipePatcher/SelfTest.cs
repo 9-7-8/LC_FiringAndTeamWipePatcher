@@ -247,6 +247,20 @@ namespace FiringTeamWipePatcher
             ? Object.FindObjectsOfType<UnlockableSuit>().Count(s => s.syncedSuitID.Value == id)
             : Object.FindObjectsOfType<PlaceableShipObject>().Count(p => p.unlockableID == id && p.parentObject != null);
 
+        /// <summary>Owned furniture has to be inside the ship or in storage. Existing isn't enough: PersistentPurchasesRewritten
+        /// put some outside the ship, and earlier tests still counted it as kept.</summary>
+        static void InPlace(string what, params int[] ids)
+        {
+            foreach (int id in ids.Where(i => Unlockables[i].hasBeenUnlockedByPlayer && Copies(i) > 0))
+                Check($"{what}: {Unlockables[id].unlockableName} is inside the ship", () =>
+                {
+                    var inside = Ship.shipInnerRoomBounds.bounds;
+                    inside.Expand(1f);
+                    var at = Object.FindObjectsOfType<PlaceableShipObject>().Where(p => p.unlockableID == id && p.parentObject != null).Select(p => p.placeObjectCollider.transform.position).ToList();
+                    return at.All(inside.Contains) ? null : $"it's at {string.Join(", ", at)}, and the ship is {inside}";
+                });
+        }
+
         static IEnumerator Buy(int id)
         {
             if (Copies(id) == 0 && Unlockables[id].inStorage)
@@ -645,6 +659,7 @@ namespace FiringTeamWipePatcher
                 yield return GetFired(what);
                 yield return new WaitForSecondsRealtime(8f); // these can buy things back, then store them, a few seconds later
                 Left(what, items, items);
+                InPlace(what, tv, teleporter);
                 foreach (var (id, wanted) in new[] { (tv, tvs), (suit, suits), (teleporter, teleporters) })
                     Check($"{what}: {Unlockables[id].unlockableName} {(wanted == 1 ? "kept" : "lost")}", () => (wanted == 1 ? Kept(id) : Copies(id) == 0 && !Unlockables[id].inStorage) ? null
                         : $"there are {Copies(id)}, unlocked {Unlockables[id].hasBeenUnlockedByPlayer}, in storage {Unlockables[id].inStorage}");
@@ -653,6 +668,12 @@ namespace FiringTeamWipePatcher
                 if (line == null) continue;
                 Check($"{what}: the menu still says the same", () => Line("line|" + line)?.Picks.FirstOrDefault(p => p.Now)?.Id == choice ? null : "it doesn't");
             }
+        }
+
+        static string Outside(IEnumerable<GrabbableObject> items)
+        {
+            var outside = items.Where(g => g == null || !Ship.shipInnerRoomBounds.bounds.Contains(g.transform.position)).ToList();
+            return outside.Count == 0 ? null : $"{outside.Count} aren't. The first {(outside[0] == null ? "is gone" : "is at " + outside[0].transform.position)}, and the ship is {Ship.shipInnerRoomBounds.bounds}";
         }
 
         static IEnumerator MenuSplitRun()
@@ -694,15 +715,23 @@ namespace FiringTeamWipePatcher
                 var furniture = Object.FindObjectsOfType<PlaceableShipObject>().FirstOrDefault(p => p.unlockableID == table)?.parentObject;
                 var onTable = Aboard(ScrapName).Take(3).Concat(Aboard(GearName).Take(3)).ToList();
                 Check($"{what}: set up: 3 scrap and 3 gear on the table", () => furniture == null ? "there's no table" : onTable.Count == 6 ? null : $"only {onTable.Count}");
-                if (furniture != null) foreach (var item in onTable) item.transform.SetParent(furniture.transform, true);
+                InPlace(what + ", before", tv, teleporter, table);
+                // items stay at targetFloorPosition, which is relative to what they're on, so set that as the game does
+                if (furniture != null) foreach (var item in onTable)
+                {
+                    item.transform.SetParent(furniture.transform, true);
+                    item.transform.position = furniture.GetComponentInChildren<PlaceableShipObject>().placeObjectCollider.bounds.center + Vector3.up * 0.5f;
+                    item.startFallingPosition = item.targetFloorPosition = item.transform.localPosition;
+                    item.fallTime = 1f;
+                    item.hasHitGround = item.reachedFloorTarget = true;
+                }
+                yield return new WaitForSecondsRealtime(1f);
+                Check($"{what}: the items on the table are inside the ship before being fired", () => Outside(onTable));
                 yield return GetFired(what);
                 yield return new WaitForSecondsRealtime(8f);
                 Left(what, scrap, gear);
-                Check($"{what}: everything that's kept is inside the ship", () =>
-                {
-                    var outside = Aboard(ScrapName).Concat(Aboard(GearName)).Where(g => !Ship.shipInnerRoomBounds.bounds.Contains(g.transform.position)).ToList();
-                    return outside.Count == 0 ? null : $"{outside.Count} aren't. The first is at {outside[0].transform.position}, and the ship is {Ship.shipInnerRoomBounds.bounds}";
-                });
+                InPlace(what, tv, teleporter, table);
+                Check($"{what}: everything that's kept is inside the ship", () => Outside(Aboard(ScrapName).Concat(Aboard(GearName))));
                 foreach (var (id, wanted) in new[] { (tv, tvs), (suit, suits), (teleporter, teleporters) })
                     Check($"{what}: {Unlockables[id].unlockableName} {(wanted == 1 ? "kept" : "lost")}", () => (wanted == 1 ? Kept(id) : Copies(id) == 0 && !Unlockables[id].inStorage) ? null
                         : $"there are {Copies(id)}, unlocked {Unlockables[id].hasBeenUnlockedByPlayer}, in storage {Unlockables[id].inStorage}");
