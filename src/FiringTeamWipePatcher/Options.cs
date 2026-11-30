@@ -71,7 +71,6 @@ namespace FiringTeamWipePatcher
 
         static Event Look(When when)
         {
-            OtherMods.LookAgain();
             var on = Deciders.On(when);
             // once a patch has failed to switch, Harmony's list might be wrong
             bool known = on.Count <= 1 && on.All(Connections.Working) && !Deciders.All.Any(d => d.When == when && Deciders.Failed.Any(f => f.owner == d.Owner));
@@ -85,7 +84,7 @@ namespace FiringTeamWipePatcher
                 Planner = new Planner(OtherMods.Roster, Deciders.InRoster(when), Deciders.Leaders(when).Select(d => d.Mod), on.FirstOrDefault()?.Mod, known ? null : Unsure,
                     (mod, at) => OtherMods.Setting(mod, at)?.Entry.GetSerializedValue(),
                     (mod, at, value) => OtherMods.Setting(mod, at) is Found f ? OtherMods.Tidy(f.Entry, value) : null,
-                    Deciders.Ready, Deciders.NormalReady(when)),
+                    e => Deciders.Ready(e.Status), Connections.Works, Deciders.NormalReady(when)),
             };
         }
 
@@ -102,6 +101,7 @@ namespace FiringTeamWipePatcher
         {
             var lines = new List<Line>();
             if (OtherMods.Roster == null) return lines;
+            OtherMods.LookAgain();
             var unsupported = Support.NotSupported().Select(m => m.Metadata.Name).ToList();
             string warning = unsupported.Count == 0 ? "" : $"\nNot supported, so this might not be right: {string.Join(", ", unsupported)}.";
             var events = Enum.GetValues(typeof(When)).Cast<When>().Select(Look).ToList();

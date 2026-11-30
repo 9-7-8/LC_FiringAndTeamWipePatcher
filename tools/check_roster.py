@@ -146,6 +146,10 @@ with open(os.path.join(ROOT, 'src', 'FiringTeamWipePatcher', 'Connections.cs'), 
 consts = dict(re.findall(r'const string (\w+) = "([^"]+)"', connections))
 in_code = {(o, v, consts.get(b, b), bv) for o, v, b, bv in re.findall(
     r'new RunFirst \{ Owner = "([^"]+)", Version = "([^"]+)", Before = "?([\w.]+)"?, BeforeVersion = "([^"]+)"', connections)}
+washing, washing_version = consts.get('Washing'), re.search(r'WashingVersion = "([^"]+)"', connections)
+for mod, version in re.findall(r'new LosesGear \{ Mod = "([^"]+)", Version = "([^"]+)"', connections):
+    m = mods.get(mod, {})
+    in_code.add((m.get('harmony', m.get('plugin')), version, washing, washing_version and washing_version[1]))
 if not in_code:
     problems.append('found no fixes in Connections.cs: the code has changed, so this check needs updating')
 in_roster = set()

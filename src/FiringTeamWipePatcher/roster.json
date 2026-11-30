@@ -112,7 +112,7 @@
           "id": "old", "text": "Only scrap from earlier rounds is saved",
           "by": [
             { "mod": "SafeSoloScrap", "status": "seen", "fix": { "with": "ScrapInsurance", "version": "2.1.1", "other": "1.0.2" },
-              "and": [ { "at": "Gameplay|MaxPlayers", "text": ", in lobbies with up to {value} players" } ], "settings": [ { "at": "Gameplay|MaxPlayers", "label": "Most players it works with" } ],
+              "and": [ { "at": "Gameplay|MaxPlayers", "text": ", if there are {value} or fewer players" } ], "settings": [ { "at": "Gameplay|MaxPlayers", "label": "Most players it works with" } ],
               "why": "With Scrap Insurance, it saves nothing unless its patch runs first (runs 6 to 9). It only works in lobbies with up to MaxPlayers players." }
           ]
         },
@@ -151,16 +151,16 @@
         {
           "id": "eachlost", "text": "Each piece has a {value} chance of being lost",
           "by": [
-            { "mod": "SaveOurLoot", "status": "read", "value": "EquipmentLoss|EquipmentLossChance", "unit": "fraction", "set": { "EquipmentLoss|EquipmentLossEnabled": "true" },
+            { "mod": "SaveOurLoot", "status": "read", "fix": { "with": "LethalWashing", "version": "1.5.4", "other": "1.4.1" }, "value": "EquipmentLoss|EquipmentLossChance", "unit": "fraction", "set": { "EquipmentLoss|EquipmentLossEnabled": "true" },
               "settings": [ { "at": "EquipmentLoss|EquipmentLossChance", "unit": "fraction", "label": "Chance of losing each piece" }, { "at": "EquipmentLoss|EquipmentLossMax", "label": "Most pieces that can be lost" } ],
               "and": [ { "at": "EquipmentLoss|EquipmentLossMax", "not": "2147483647", "text": ", up to {value}" }, { "at": "LootSaving|SaveAllChance", "not": "0", "unit": "fraction", "text": ", but there's a {value} chance that everything is saved" }, { "at": "HoardingBugInfestation|HoardingBugInfestationEnabled", "not": "false", "text": ". Its Bug Mafia can also steal items" } ],
-              "why": "If SaveAllChance saves everything, no gear is lost either." }
+              "why": "If SaveAllChance saves everything, no gear is lost either. In run 10, LethalWashing kept all the gear that it tried to remove, so it needs our fix." }
           ]
         },
         {
           "id": "eachkept", "text": "Each piece has a {value} chance of being kept",
           "by": [
-            { "mod": "ConfigurableWipe", "status": "read", "value": "General|GearKeepChance", "unit": "fraction", "set": { "General|KeepGear": "false" },
+            { "mod": "ConfigurableWipe", "status": "read", "fix": { "with": "LethalWashing", "version": "0.1.0", "other": "1.4.1" }, "value": "General|GearKeepChance", "unit": "fraction", "set": { "General|KeepGear": "false" },
               "settings": [ { "at": "General|GearKeepChance", "unit": "fraction", "label": "Chance of keeping each piece" } ] }
           ]
         }
@@ -184,7 +184,8 @@
       "id": "wipe.worthless", "when": "wipe", "label": "Scrap worth nothing", "kind": "extras",
       "by": [
         { "mod": "ScienceBird", "status": "read", "settings": [ { "at": "7. Selective Scrap Keeping|Keep Worthless Scrap", "live": true, "label": "Keep it" } ] },
-        { "mod": "LethalWashing", "status": "read", "settings": [ { "at": "Washing Machine Options|Prevent Despawn On Team Wipe", "label": "Keep it" }, { "at": "Washing Machine Options|Team Wipe Blacklist", "label": "Items it doesn't keep" } ] }
+        { "mod": "LethalWashing", "status": "read", "settings": [ { "at": "Washing Machine Options|Prevent Despawn On Team Wipe", "label": "Keep it" }, { "at": "Washing Machine Options|Team Wipe Blacklist", "label": "Items it doesn't keep" } ],
+          "why": "It protects everything worth nothing, and that includes gear. Our fix limits it to scrap if a mod that can lose gear decides (Connections.cs)." }
       ]
     },
     {

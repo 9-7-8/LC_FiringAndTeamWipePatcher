@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
+using Unity.Netcode;
 
 namespace FiringTeamWipePatcher
 {
@@ -28,6 +29,81 @@ namespace FiringTeamWipePatcher
             new RunFirst { Owner = "LCNoPropsLost", Version = "1.0.0", Before = ScrapInsurance, BeforeVersion = "1.0.2", Method = Deciders.EndOfRound },
             new RunFirst { Owner = "butterystancakes.lethalcompany.safesoloscrap", Version = "2.1.1", Before = ScrapInsurance, BeforeVersion = "1.0.2", Method = Deciders.EndOfRound },
         };
+
+        /// <summary>A mod that can lose gear after a team wipe.</summary>
+        class LosesGear { public string Mod, Version; }
+
+        const string Washing = "Snowlance.LethalWashing", WashingVersion = "1.4.1", GearPatch = Plugin.Guid + ".gear";
+
+        /// <summary>LethalWashing stops anything worth nothing from being removed, and that includes gear. So if one of these
+        /// mods decides, its choice about gear does nothing. With this, LethalWashing only protects scrap then.
+        /// Found in a game test on 2026-11-30: Save Our Loot removed 10 shovels, and they were all still there.</summary>
+        static readonly LosesGear[] Gear =
+        {
+            new LosesGear { Mod = "SaveOurLoot", Version = "1.5.4" },
+            new LosesGear { Mod = "ConfigurableWipe", Version = "0.1.0" },
+        };
+
+        static readonly MethodBase Despawn = AccessTools.Method(typeof(NetworkObject), nameof(NetworkObject.Despawn), new[] { typeof(bool) });
+        static bool gearFailed;
+
+        /// <summary>Whether something in the roster can work here. If another mod would break it, we have to know how to fix it.</summary>
+        internal static bool Works(RosterEntry entry)
+        {
+            var other = entry.Fix == null ? null : OtherMods.Installed(entry.Fix.With);
+            if (other == null) return true;
+            return Settings.Enabled.Value && other.Metadata.Version.ToString() == entry.Fix.Other
+                && OtherMods.Installed(entry.Mod)?.Metadata.Version.ToString() == entry.Fix.Version && !(gearFailed && Gear.Any(g => g.Mod == entry.Mod));
+        }
+
+        static MethodInfo WashingCheck => Deciders.PatchesOn(Despawn).Where(p => p.kind == Deciders.Kind.Prefix && p.patch.owner == Washing)
+            .Select(p => p.patch.PatchMethod).FirstOrDefault(m => m.ReturnType == typeof(bool));
+
+        /// <summary>Whether LethalWashing only protects scrap now.</summary>
+        internal static bool GearIsOn => WashingCheck is MethodInfo check && Harmony.GetPatchInfo(check)?.Postfixes.Any(p => p.owner == GearPatch) == true;
+
+        static void ApplyGear(bool on)
+        {
+            var check = WashingCheck;
+            if (check == null || gearFailed) return;
+            var deciding = Deciders.On(When.EveryoneDied);
+            var gear = deciding.Count != 1 || !Deciders.Supported(deciding[0]) ? null : Gear.FirstOrDefault(g => g.Mod == deciding[0].Mod);
+            bool needed = on && gear != null;
+            if (needed)
+            {
+                string mod = Deciders.PluginOf(deciding[0])?.Metadata.Version.ToString(), washing = OtherMods.Installed("LethalWashing")?.Metadata.Version.ToString();
+                if (mod != gear.Version || washing != WashingVersion)
+                {
+                    Support.Warn($"{deciding[0].Name} {mod} with LethalWashing {washing} isn't supported, so gear might not be lost. We only know how to connect {gear.Version} and {WashingVersion}.");
+                    needed = false;
+                }
+            }
+            if (needed == GearIsOn) return;
+            var harmony = new Harmony(GearPatch);
+            try
+            {
+                if (needed) harmony.Patch(check, postfix: new HarmonyMethod(typeof(Connections), nameof(ProtectOnlyScrap)));
+                else harmony.Unpatch(check, AccessTools.Method(typeof(Connections), nameof(ProtectOnlyScrap)));
+                Plugin.Log.LogInfo(needed ? $"{deciding[0].Name} can lose gear, so LethalWashing only protects scrap now" : "LethalWashing protects everything worth nothing again");
+            }
+            catch (Exception e)
+            {
+                gearFailed = true;
+                Plugin.Log.LogError($"Couldn't change what LethalWashing protects: {e}");
+                Support.Warn("Couldn't change what LethalWashing protects, so your choice about gear might not work. Restart the game, and check the log.");
+            }
+        }
+
+        /// <summary>After LethalWashing's check for one item: false means it's about to stop the item from being removed.</summary>
+        static void ProtectOnlyScrap(NetworkObject __0, ref bool __result)
+        {
+            if (__result) return;
+            try
+            {
+                if (StartOfRound.Instance.allPlayersDead && __0.TryGetComponent(out GrabbableObject item) && !item.itemProperties.isScrap) __result = true;
+            }
+            catch (Exception e) { Safety.Failed("LethalWashing's check", e); } // its own answer is kept
+        }
 
         static List<Patch> TranspilersOf(string owner, MethodBase method) =>
             Deciders.PatchesOn(method).Where(p => p.kind == Deciders.Kind.Transpiler && p.patch.owner == owner).Select(p => p.patch).ToList();
@@ -61,6 +137,7 @@ namespace FiringTeamWipePatcher
                     Move(decider, link, patch, needed);
                 }
             }
+            ApplyGear(on);
         }
 
         static void Move(Decider decider, RunFirst link, Patch patch, bool first)

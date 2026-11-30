@@ -49,6 +49,7 @@ namespace FiringTeamWipePatcher
     internal class RosterEntry
     {
         public string Mod { get; set; }
+        public RosterFix Fix { get; set; }
         public string Status { get; set; }
         public string Text { get; set; }
         public string Value { get; set; }
@@ -59,6 +60,14 @@ namespace FiringTeamWipePatcher
         public List<RosterExtra> And { get; set; } = new List<RosterExtra>();
 
         internal bool Blocked => Status == "blocked";
+    }
+
+    /// <summary>With that other mod installed, this only works with our fix, and only for these exact plugin versions.</summary>
+    internal class RosterFix
+    {
+        public string With { get; set; }
+        public string Version { get; set; }
+        public string Other { get; set; }
     }
 
     internal class RosterSetting
@@ -110,7 +119,7 @@ namespace FiringTeamWipePatcher
         readonly List<string> leaders;
         readonly Func<string, string, string> read;
         readonly Func<string, string, string, string> tidy;
-        readonly Func<string, bool> ready;
+        readonly Func<RosterEntry, bool> ready, works;
         readonly bool normalReady, unsure;
 
         /// <summary>The mod that's deciding now, or null for the normal game. Not used if we can't tell.</summary>
@@ -121,17 +130,19 @@ namespace FiringTeamWipePatcher
         /// <param name="unsure">What to say if we can't tell what will happen, or null if we can.</param>
         /// <param name="read">A setting's value (mod, section|key), or null if it isn't there.</param>
         /// <param name="tidy">A value (mod, section|key, value) as that setting would write it, or null if it can't be that.</param>
-        /// <param name="ready">Whether an entry with this status can be used.</param>
+        /// <param name="ready">Whether an entry has been tested.</param>
+        /// <param name="works">False if another installed mod breaks it, and we can't fix that.</param>
         /// <param name="normalReady">Whether every supported mod can be switched off.</param>
         internal Planner(Roster roster, string when, IEnumerable<string> leaders, string deciding, string unsure,
-            Func<string, string, string> read, Func<string, string, string, string> tidy, Func<string, bool> ready, bool normalReady)
+            Func<string, string, string> read, Func<string, string, string, string> tidy, Func<RosterEntry, bool> ready, Func<RosterEntry, bool> works, bool normalReady)
         {
             Lines = roster.Lines.Where(l => l.When == when && l.IsChoice).ToList();
             this.leaders = leaders.ToList();
             this.deciding = deciding;
             this.read = read;
             this.tidy = tidy;
-            this.ready = ready;
+            this.ready = e => ready(e) && works(e);
+            this.works = works;
             this.normalReady = normalReady;
             this.unsure = unsure != null;
             Now = unsure == null ? Outcomes(deciding, new Dictionary<string, string>())
@@ -163,6 +174,7 @@ namespace FiringTeamWipePatcher
             // if more than one fits, use the one that says the most about its settings
             var (choice, entry) = entries.Where(x => x.entry.Set.All(s => Matches(mod, s.Key, s.Value, set)))
                 .OrderByDescending(x => x.entry.Set.Count).FirstOrDefault();
+            if (entry != null && !works(entry)) return new Outcome { Text = "Not sure: another mod might be stopping it" };
             return entry == null ? new Outcome { Text = "Not sure: it depends on the mod's other settings" }
                 : new Outcome { Choice = choice, Entry = entry, Text = Describe(choice, entry, set) };
         }
@@ -208,7 +220,7 @@ namespace FiringTeamWipePatcher
             }
             else
             {
-                var entry = entries.FirstOrDefault(x => x.choice == choice && ready(x.entry.Status)).entry;
+                var entry = entries.FirstOrDefault(x => x.choice == choice && ready(x.entry)).entry;
                 if (entry == null || !Add(set, mod, entry.Set)) return null;
                 // its amount might make it a different choice (a 100% chance is "all of it is saved"), so start from one that doesn't
                 if (entry.Start != null && OutcomeOf(line, mod, set).Choice != choice)
@@ -220,7 +232,7 @@ namespace FiringTeamWipePatcher
             foreach (var other in changes.ToList())
             {
                 var entry = mod == null || Now[other].Choice == null ? null
-                    : EntriesOf(other, mod).FirstOrDefault(x => x.choice == Now[other].Choice && ready(x.entry.Status)).entry;
+                    : EntriesOf(other, mod).FirstOrDefault(x => x.choice == Now[other].Choice && ready(x.entry)).entry;
                 var more = new Dictionary<string, string>(set);
                 if (entry == null || !Add(more, mod, entry.Set) || OutcomeOf(line, mod, more).Choice != choice) continue;
                 var fewer = Changed(line, mod, more);
@@ -233,7 +245,7 @@ namespace FiringTeamWipePatcher
             {
                 var after = OutcomeOf(l, mod, set);
                 bool same = mod == deciding && !unsure && after.Text == Now[l].Text && after.Choice == Now[l].Choice;
-                if (!same && (after.Choice == null || (after.Entry != null && !ready(after.Entry.Status)))) return null;
+                if (!same && (after.Choice == null || (after.Entry != null && !ready(after.Entry)))) return null;
             }
             return new Plan
             {

@@ -454,7 +454,10 @@ namespace FiringTeamWipePatcher
         {
             var timer = System.Diagnostics.Stopwatch.StartNew();
             var copy = Options.ForMenu();
-            Note($"building the menu took {timer.ElapsedMilliseconds} ms, for {copy.Count} lines");
+            long first = timer.ElapsedMilliseconds;
+            timer.Restart();
+            Options.ForMenu();
+            Note($"building the menu took {first} ms, then {timer.ElapsedMilliseconds} ms, for {copy.Count} lines");
             string before = string.Join("\n", copy.Select(o => o.Id + o.Value));
             Menu.Source = () => copy;
             Check("every page of the real menu can be opened and read", ReadPages);
@@ -525,11 +528,13 @@ namespace FiringTeamWipePatcher
                 : wantedMod != null && (on.FirstOrDefault() ?? Deciders.NormalGame).Name != wantedMod ? $"{on.FirstOrDefault()?.Name ?? "nothing"} is on, not {wantedMod}" : null;
         });
 
-        /// <summary>How many of 10 pieces Save Our Loot saves, using the same random numbers as its code. Its first one is for saving everything.</summary>
-        static int Rolls(float chance)
+        /// <summary>How many of 10 pieces Save Our Loot can save, using the same random numbers as its code. Its first one is for
+        /// saving everything. The dead player's body counts as scrap and can come anywhere in the list, so it can use any of the next 11.</summary>
+        static List<int> Rolls(float chance)
         {
             var random = new System.Random(Ship.randomMapSeed + 369);
-            return Enumerable.Range(0, 11).Select(_ => random.NextDouble()).Skip(1).Count(n => n >= 1f - chance);
+            var saved = Enumerable.Range(0, 12).Select(_ => random.NextDouble()).Skip(1).Select(n => n >= 1f - chance).ToList();
+            return saved.Select(body => saved.Count(s => s) - (body ? 1 : 0)).Distinct().ToList();
         }
 
         static void Left(string what, int scrap, int gear) => Check($"{what}: {scrap} scrap and {gear} gear are left", () => Counts() == $"{scrap} scrap, {gear} gear" ? null : Counts());
@@ -542,12 +547,14 @@ namespace FiringTeamWipePatcher
                 if (choice == "valuesaved") SetOther("MrHydralisk.SaveOurLoot", "SaveAllChance", "0"); // its 25% chance to save everything would hide the results
                 yield return Stock(5);
                 yield return EveryoneDies("scrap = " + choice);
-                // the dead player's ship has only this scrap, so these are exact. Each piece is worth 10
                 int scrap = choice == "all" ? 10 : choice == "old" ? 5 : choice == "none" ? 0
-                    : choice == "valuesaved" ? 2 // 25%: it stops once less than 25 is left
-                    : choice == "each" ? Rolls(0.5f) : -1; // the rest are checked below
+                    : choice == "valuesaved" ? 2 // 25%, and each piece is worth 10: it stops once less than 25 is left
+                    : -1; // the rest are checked below
                 if (choice == "valuelost" || choice == "valuelosteach")
                     Check($"scrap = {choice}: about 12.5% of its value is lost, and no gear", () => (Aboard(ScrapName).Count == 8 || Aboard(ScrapName).Count == 9) && Aboard(GearName).Count == 10 ? null : Counts());
+                else if (choice == "each")
+                    Check("scrap = each: the same number are left as its random numbers save at 50%", () =>
+                        Rolls(0.5f).Contains(Aboard(ScrapName).Count) && Aboard(GearName).Count == 10 ? null : $"{Counts()}, not {string.Join(" or ", Rolls(0.5f))}");
                 else Left("scrap = " + choice, scrap, 10);
                 if (choice == "old") Check("scrap = old: it's the old scrap", () => Aboard(ScrapName).All(g => g.scrapPersistedThroughRounds) ? null : "some of it's new");
             }
@@ -559,8 +566,17 @@ namespace FiringTeamWipePatcher
             yield return Stock(5);
             yield return EveryoneDies("scrap = all, gear = eachlost");
             Left("scrap = all, gear = eachlost at 100%", 10, 0);
+            Check("LethalWashing only protects scrap now", () => Connections.GearIsOn ? null : "it doesn't");
+            // LethalWashing still has to keep scrap worth nothing. ScienceBird Tweaks would keep it too
+            SetOther("ScienceBird.ScienceBirdTweaks", "Keep Worthless Scrap", "false");
+            Choose("wipe.scrap", "none", "Save Our Loot");
+            yield return Stock(5);
+            Aboard(ScrapName)[0].SetScrapValue(0);
+            yield return EveryoneDies("scrap = none, gear = eachlost, with one piece of scrap worth nothing");
+            Left("only the scrap worth nothing is saved, by LethalWashing", 1, 0);
             Choose("wipe.gear", "all");
             yield return NormalGame(When.EveryoneDied);
+            Check("LethalWashing is back to normal, because nothing can lose gear now", () => Connections.GearIsOn ? "it isn't" : null);
             yield return Stock(5);
             yield return EveryoneDies("the normal game");
             Left("every supported mod off", 0, 10);

@@ -63,7 +63,7 @@ namespace FiringTeamWipePatcher
             catch (Exception e) { Failed(what, e); }
         }
 
-        static void Failed(string where, Exception error)
+        internal static void Failed(string where, Exception error)
         {
             Plugin.Log.LogError($"{where} went wrong: {error}");
             Support.Warn("Something went wrong in this mod, so other mods might conflict. The game and your other mods are still running. See the log.");

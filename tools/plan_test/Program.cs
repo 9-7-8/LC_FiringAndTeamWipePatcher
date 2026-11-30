@@ -60,6 +60,7 @@ static class Program
         public string[] Mods;
         public Dictionary<string, string> Settings = Defaults();
         public Func<string, bool> Ready = s => s != "failed" && s != "blocked";
+        public Func<RosterEntry, bool> Works = e => true;
         public bool NormalReady = true;
         public string Unsure;
         public Roster Roster = Read();
@@ -67,7 +68,7 @@ static class Program
         public Game(string when, params string[] mods) { When = when; Mods = mods; Deciding = mods.FirstOrDefault(); }
 
         public Planner Plan => new Planner(Roster, When, Mods, Deciding, Unsure, (m, at) => Settings.TryGetValue(m + "|" + at, out string v) ? v : null,
-            (m, at, v) => Settings.ContainsKey(m + "|" + at) ? Tidy(v) : null, Ready, NormalReady);
+            (m, at, v) => Settings.ContainsKey(m + "|" + at) ? Tidy(v) : null, e => Ready(e.Status), Works, NormalReady);
 
         public string Now(string line) { var p = Plan; return p.Now[p.Lines.First(l => l.Id == line)].Text; }
 
@@ -185,6 +186,16 @@ static class Program
             Roster = Tested((choice, e) => e.Mod == "KeepFurniture" || (e.Mod == "KeepUnlocks" && choice == "lost")),
         };
         Check("a tested choice can't be picked if it needs an untested result on another line", both.Show("fired.furniture", "lost"), "none");
+
+        // Save Our Loot can't lose gear with a version of LethalWashing we can't fix, but the rest of it still works
+        var broken = new Game("wipe", "NoDeathDespawn", "SaveOurLoot") { Works = e => e.Fix?.With != "LethalWashing" };
+        Check("a choice that another mod breaks can't be picked", broken.Show("wipe.gear", "eachlost"), "none");
+        Check("but the same mod's other choices can be", (broken.Find("wipe.scrap", "each")?.Mod).ToString(), "SaveOurLoot");
+        broken.Deciding = "SaveOurLoot";
+        broken.Settings["SaveOurLoot|EquipmentLoss|EquipmentLossEnabled"] = "true";
+        Check("if it's already set to that, it doesn't say it works", broken.Now("wipe.gear"), "Not sure: another mod might be stopping it");
+        Check("and it can be fixed by picking something else", broken.Show("wipe.gear", "all"),
+            "SaveOurLoot: All of it is kept, like the normal game {EquipmentLoss|EquipmentLossEnabled=false} []");
 
         // what isn't ready or known
         var none = new Game("fired", "KeepFurniture", "KeepUnlocks") { Ready = s => s == "tested", NormalReady = false, Roster = Tested((choice, e) => false) };
