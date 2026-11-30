@@ -52,8 +52,8 @@
           "id": "all", "text": "All of it is saved",
           "by": [
             { "mod": "NoDeathDespawn", "status": "tested" },
-            { "mod": "KeepScrap", "status": "seen" },
-            { "mod": "LCNoPropsLost", "status": "seen", "fix": { "with": "ScrapInsurance", "version": "1.0.0", "other": "1.0.2" }, "why": "With Scrap Insurance, it saves nothing unless its patch runs first (runs 6 to 9)." },
+            { "mod": "KeepScrap", "status": "tested" },
+            { "mod": "LCNoPropsLost", "status": "tested", "fix": { "with": "ScrapInsurance", "version": "1.0.0", "other": "1.0.2" }, "why": "With Scrap Insurance, it saves nothing unless its patch runs first (runs 6 to 9)." },
             { "mod": "DontLoseAllScrap", "status": "read" },
             { "mod": "ConfigurableWipe", "status": "read", "set": { "General|KeepScrap": "true" } },
             { "mod": "Enhancer", "status": "read", "set": { "mom.llama.enhancer|eScrapProtection": "SAVE_ALL" } },
