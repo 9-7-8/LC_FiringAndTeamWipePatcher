@@ -6,6 +6,7 @@
     "kind: 'choice' = pick one result, and mods that give the same result share a choice. 'extras' = each mod's setting works by itself.",
     "status: 'seen' = we saw this result in a game test. 'read' = we've read the code for it, but not seen it. 'failed' = it didn't work in at least one game test. 'blocked' = it can't be used, and 'why' says why.",
     "None of these statuses means it's supported. That needs its own game test, with the other mods and choices it's used with.",
+    "fix = with that other mod installed, this one only works with our fix for these exact plugin versions (Connections.cs). With any other version, don't offer it.",
     "{value} in a choice's text is replaced by the mod's real setting, so the text is never out of date. set = the settings that choice needs. settings = the ones people can change."
   ],
   "mods": {
@@ -48,7 +49,7 @@
           "by": [
             { "mod": "NoDeathDespawn", "status": "seen" },
             { "mod": "KeepScrap", "status": "seen" },
-            { "mod": "LCNoPropsLost", "status": "failed", "why": "It saved nothing in run 6, with Scrap Insurance installed, but worked in run 7 without it. The order fix was also new in run 7, so run 8 is checking which change made the difference." },
+            { "mod": "LCNoPropsLost", "status": "seen", "fix": { "with": "ScrapInsurance", "version": "1.0.0", "other": "1.0.2" }, "why": "With Scrap Insurance, it saves nothing unless its patch runs first (runs 6 to 9)." },
             { "mod": "DontLoseAllScrap", "status": "read" },
             { "mod": "ConfigurableWipe", "status": "read", "set": { "General|KeepScrap": "true" } },
             { "mod": "Enhancer", "status": "read", "set": { "mom.llama.enhancer|eScrapProtection": "SAVE_ALL" } },
@@ -94,8 +95,8 @@
         {
           "id": "old", "text": "Only scrap from earlier rounds is saved",
           "by": [
-            { "mod": "SafeSoloScrap", "status": "failed", "settings": [ { "at": "Gameplay|MaxPlayers", "label": "Most players it works with" } ],
-              "why": "It saved nothing in run 6, with Scrap Insurance installed, but worked in run 7 without it. The order fix was also new in run 7, so run 8 is checking which change made the difference. It only works in lobbies with up to MaxPlayers players." }
+            { "mod": "SafeSoloScrap", "status": "seen", "fix": { "with": "ScrapInsurance", "version": "2.1.1", "other": "1.0.2" }, "settings": [ { "at": "Gameplay|MaxPlayers", "label": "Most players it works with" } ],
+              "why": "With Scrap Insurance, it saves nothing unless its patch runs first (runs 6 to 9). It only works in lobbies with up to MaxPlayers players." }
           ]
         },
         {
@@ -199,7 +200,7 @@
     },
     {
       "id": "wipe.insurance", "when": "wipe", "label": "Scrap Insurance", "kind": "extras",
-      "by": [ { "mod": "ScrapInsurance", "status": "read", "settings": [ { "at": "General|Price of Scrap Insurance", "label": "Price" } ], "why": "It's paid for, so it has to keep working. It might stop LCNoPropsLost and Safe Solo Scrap from working. Run 8 is checking that." } ]
+      "by": [ { "mod": "ScrapInsurance", "status": "read", "settings": [ { "at": "General|Price of Scrap Insurance", "label": "Price" } ], "why": "It's paid for, so it has to keep working. Without a fix, it stops LCNoPropsLost and Safe Solo Scrap from working. With the fix, insurance saved all the scrap with Safe Solo Scrap in charge (run 9)." } ]
     },
     {
       "id": "wipe.smartcupboard", "when": "wipe", "label": "Smart Cupboard's storage", "kind": "extras",

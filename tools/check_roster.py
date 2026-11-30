@@ -89,6 +89,29 @@ plugins = [m['plugin'] for m in mods.values()]
 for p in {p for p in plugins if plugins.count(p) > 1}:
     problems.append(f'{p}: two mods have this plugin ID')
 
+# fixes: the roster and Connections.cs have to list the same ones
+with open(os.path.join(ROOT, 'src', 'FiringTeamWipePatcher', 'Connections.cs'), encoding='utf8') as f:
+    connections = f.read()
+consts = dict(re.findall(r'const string (\w+) = "([^"]+)"', connections))
+in_code = {(o, v, consts.get(b, b), bv) for o, v, b, bv in re.findall(
+    r'new RunFirst \{ Owner = "([^"]+)", Version = "([^"]+)", Before = "?([\w.]+)"?, BeforeVersion = "([^"]+)"', connections)}
+if not in_code:
+    problems.append('found no fixes in Connections.cs: the code has changed, so this check needs updating')
+in_roster = set()
+for line in lines:
+    for choice, e in entries(line):
+        if 'fix' in e and e['mod'] in mods:
+            fix = e['fix']
+            if fix.get('with') not in mods or not fix.get('version') or not fix.get('other'):
+                problems.append(f"{line['id']} / {e['mod']}: its fix needs the other mod and both versions")
+                continue
+            m = mods[e['mod']]
+            in_roster.add((m.get('harmony', m['plugin']), fix['version'], mods[fix['with']]['plugin'], fix['other']))
+for x in sorted(in_roster - in_code):
+    problems.append(f"the roster has a fix that isn't in Connections.cs: {x}")
+for x in sorted(in_code - in_roster):
+    problems.append(f"Connections.cs has a fix that isn't in the roster: {x}")
+
 # ---------------- 2. names and pages
 with open(listing, encoding='utf8') as f:
     pages = {p['package_url'].split('/p/')[1].strip('/') for p in json.load(f)}
