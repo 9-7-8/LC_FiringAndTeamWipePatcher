@@ -25,7 +25,8 @@ namespace FiringTeamWipePatcher
         public PluginInfo Mod;
         public ConfigEntryBase Entry;
         public KnownSetting Known;
-        public string Id => Mod.Metadata.GUID + "|" + Entry.Definition.Section + "|" + Entry.Definition.Key;
+        /// <summary>Includes the file, because a mod can have several files with the same setting names.</summary>
+        public string Id => Mod.Metadata.GUID + "|" + Path.GetFileName(Entry.ConfigFile.ConfigFilePath) + "|" + Entry.Definition.Section + "|" + Entry.Definition.Key;
     }
 
     /// <summary>Finds other mods' settings for team deaths and being fired. It only changes one when someone asks at the
@@ -44,6 +45,11 @@ namespace FiringTeamWipePatcher
             new KnownSetting { Guid = RnD, Key = "ResearchInProgress" },
             new KnownSetting { Guid = "com.malco.lethalcompany.moreshipupgrades", Key = "Keep upgrades after quota failure" },
             new KnownSetting { Guid = "ScienceBird.ScienceBirdTweaks", Key = "Keep Worthless Scrap" },
+            // these storage mods have their own lists, so they're shown but never switched off
+            new KnownSetting { Guid = "ShipInventory", Key = "ChuteSafe" },
+            new KnownSetting { Guid = "ShipInventory", Key = "KeepRate" },
+            new KnownSetting { Guid = "ShipInventory", Key = "PersistThroughFire" },
+            new KnownSetting { Guid = "org.lethalcompanymodding.shipinventoryupdated", Key = "ClearOnWipe" },
             new KnownSetting { Guid = "zigzag.SelfSortingStorage", Key = "Prevent memory reset on death" },
             new KnownSetting
             {
@@ -62,6 +68,43 @@ namespace FiringTeamWipePatcher
 
         static List<ConfigEntryBase> Entries(ConfigFile file) => file.Keys.ToList().Select(d => file[d]).ToList();
 
+        /// <summary>The plugin's main config file, and any others kept in its main class or in objects that class holds (such as
+        /// LethalUtilities' 11 files). Only the main class's static fields are read, because it has already started. Reading another
+        /// class's static fields could start its code.</summary>
+        static IEnumerable<ConfigFile> FilesOf(BaseUnityPlugin plugin)
+        {
+            var found = new HashSet<ConfigFile> { plugin.Config };
+            foreach (var value in FieldsOf(plugin, true))
+            {
+                if (value is ConfigFile file) found.Add(file);
+                else if (value is ConfigEntryBase entry) found.Add(entry.ConfigFile);
+                // Unity objects can have been destroyed, and they aren't where settings are kept
+                else if (!(value is UnityEngine.Object) && value.GetType().Assembly == plugin.GetType().Assembly)
+                    foreach (var inside in FieldsOf(value, false))
+                    {
+                        if (inside is ConfigFile f) found.Add(f);
+                        else if (inside is ConfigEntryBase e) found.Add(e.ConfigFile);
+                    }
+            }
+            return found.Where(f => f != null);
+        }
+
+        static IEnumerable<object> FieldsOf(object of, bool statics)
+        {
+            var flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly | (statics ? BindingFlags.Static : 0);
+            foreach (var field in of.GetType().GetFields(flags))
+            {
+                object value;
+                try { value = field.GetValue(of); }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning($"Couldn't read {field.DeclaringType}.{field.Name} while looking for settings: {e.Message}");
+                    continue;
+                }
+                if (!(value is null)) yield return value;
+            }
+        }
+
         /// <summary>The plugin a patch comes from. Harmony names can't be used for this: they often don't match plugin IDs, and some are random.</summary>
         internal static PluginInfo PluginOf(Patch patch)
         {
@@ -71,8 +114,8 @@ namespace FiringTeamWipePatcher
         }
 
         /// <summary>Settings that are, or might be, about team deaths or being fired: the ones we know, ones that match by their
-        /// wording, and all of them from small mods that patch the code that decides what's lost. It can't find settings kept
-        /// anywhere other than the mod's main BepInEx config file.</summary>
+        /// wording, and all of them from small mods that patch the code that decides what's lost. It can't find settings
+        /// that aren't in a BepInEx config file, or in files its main class doesn't hold (see FilesOf).</summary>
         internal static List<Found> Find()
         {
             var patching = new HashSet<string>(
@@ -84,7 +127,7 @@ namespace FiringTeamWipePatcher
             foreach (var mod in Chainloader.PluginInfos.Values)
             {
                 if (mod.Instance is null || mod.Metadata.GUID == Plugin.Guid) continue;
-                var entries = Entries(mod.Instance.Config);
+                var entries = FilesOf(mod.Instance).SelectMany(Entries).ToList();
                 bool all = patching.Contains(mod.Metadata.GUID) && entries.Count <= FewSettings;
                 foreach (var e in entries)
                 {

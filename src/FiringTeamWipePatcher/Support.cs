@@ -74,6 +74,17 @@ namespace FiringTeamWipePatcher
             "butterystancakes.lethalcompany.butteryfixes", "butterystancakes.lethalcompany.butterybalance", "mattymatty.MattyFixes",
             "consequential.Oxygen", "TestAccount666.TestAccountCore", "Snowlance.LethalWashing", "Snowlance.SnowyLib",
             "nine78.companyrnd", "nine78.pegasusinajar",
+            // these keep or clear their own storage
+            "ShipInventory", "org.lethalcompanymodding.shipinventoryupdated",
+            // it can stop its own items being lost
+            "KawaiiBone.Remnants",
+            // with saving off, it skips resetting the save file when the crew is fired. That doesn't decide what's lost in the ship
+            "mattymatty.LobbyControl",
+            // it hides some of its own objects while items are removed, then shows them again
+            "Toybox.LittleCompany",
+            // these only clean up, or do something unrelated, when a round ends
+            "Sculas.BrutalCompanyAdditions", "windblownleaves.problematicpilotry", "WarpWorld.CrowdControl", "LethalVibrations",
+            "33mamaster.LifetimeCruiserWarranty", // a fine for leaving the Cruiser behind
         };
 
         /// <summary>Mods we don't support that could change what's lost. Any kind of patch counts on the two methods that remove

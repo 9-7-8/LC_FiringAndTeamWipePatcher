@@ -38,16 +38,20 @@ namespace FiringTeamWipePatcher
         /// <summary>For each event, the mods meant to keep the most are first, going by their default settings. Before adding one
         /// here, read its patches. Before marking one as tested, test it in the game.
         /// Left out: SaveShipItemsOnDeath (it might write to the wrong place in the game's memory), PersistentPurchases (it breaks
-        /// ResetSavedGameValues at startup), and Bob123's mods (they call a game method that's gone).</summary>
+        /// ResetSavedGameValues at startup), Bob123's mods (they call a game method that's gone), and LethalUtilities
+        /// (if it's set to lose nothing, it tells the game that nobody died and never changes that back).</summary>
         internal static readonly Decider[] All =
         {
             Died("com.github.raspberryprogramming.NoDeathDespawn", "NoDeathDespawn"),
             Died("KeepScrap", "KeepScrap (Dammsugare)"),
             Died("LCNoPropsLost", "LCNoPropsLost"),
+            Died("Jacobmpp.DontLoseAllScrap", "DontLoseAllScrap"),
+            Died("Exund.ConfigurableWipe", "ConfigurableWipe"), // its keep chances are 100% by default
             Died("ascendtv.lethal.ScrapLossBalancer", "ScrapLossBalancer"),
             Died("LethalCompany.MrHydralisk.SaveOurLoot", "Save Our Loot"),
             Died("butterystancakes.lethalcompany.safesoloscrap", "Safe Solo Scrap"),
-            Died("PreventLoosingScrap", "PreventLoosingScrap"),
+            Died("PreventLoosingScrap", "PreventLoosingScrap"), // these two save no scrap by default
+            Died("mom.llama.enhancer", "Lethal Company Enhancer"),
             Fired("PixL.KeepFurniture", "KeepFurniture (PixL)", Furniture, Unlockables, DeleteKey),
             Fired("PersistentPurchasesRewritten", "PersistentPurchasesRewritten", FiredSequence, ResetShip),
             Fired("butterystancakes.lethalcompany.keepunlocks", "KeepUnlocks", SavedValues, ResetShip),
