@@ -99,15 +99,18 @@ namespace FiringTeamWipePatcher
         /// <summary>"wipe" or "fired", as the roster says it.</summary>
         internal static string InRoster(When when) => when == When.Fired ? "fired" : "wipe";
 
-        /// <summary>It's installed, it has every patch we expect, none of them have failed to switch, and at least one of its
-        /// choices is ready. Only supported mods are ever switched off.</summary>
+        /// <summary>It's installed, it has every patch we expect, none of them have failed to switch, and switching it off has
+        /// been tested. Only supported mods are ever switched off.</summary>
         internal static bool Supported(Decider d) => d.Methods.All(m => Has(d, m)) && !failed.Any(f => f.owner == d.Owner) && OtherMods.Roster != null
-            && OtherMods.Roster.Lines.Any(l => l.IsChoice && l.When == InRoster(d.When) && l.Entries.Any(e => e.Mod == d.Mod && Ready(e.Status)));
+            && (OtherMods.Roster.Mods[d.Mod].Off == "tested" || SelfTest.Wanted);
+
+        static bool HasChoice(Decider d) => OtherMods.Roster.Lines.Any(l => l.IsChoice && l.When == InRoster(d.When) && l.Entries.Any(e => e.Mod == d.Mod && Ready(e.Status)));
 
         internal static List<Decider> For(When when) => All.Where(d => d.When == when && Supported(d)).ToList();
 
-        /// <summary>The supported mods that can decide this event. A mod that another one breaks can't, unless we know how to connect them.</summary>
-        internal static List<Decider> Leaders(When when) => For(when).Where(Connections.CanWork).ToList();
+        /// <summary>The supported mods that can decide this event, because at least one of their choices is ready. A mod that another one
+        /// breaks can't, unless we know how to connect them.</summary>
+        internal static List<Decider> Leaders(When when) => For(when).Where(d => HasChoice(d) && Connections.CanWork(d)).ToList();
 
         internal static bool NormalReady(When when) => For(when).Count > 0 && Ready(OtherMods.Roster.NormalGame[InRoster(when)]);
 

@@ -41,7 +41,13 @@ namespace FiringTeamWipePatcher
         static readonly Dictionary<string, List<ConfigEntryBase>> cache = new Dictionary<string, List<ConfigEntryBase>>();
 
         /// <summary>Mods can add settings at any time, so look again each time the menu is built.</summary>
-        internal static void LookAgain() => cache.Clear();
+        internal static void LookAgain()
+        {
+            cache.Clear();
+            settings.Clear();
+        }
+
+        static readonly Dictionary<string, Found> settings = new Dictionary<string, Found>();
 
         static List<ConfigEntryBase> EntriesOf(PluginInfo mod)
         {
@@ -63,9 +69,10 @@ namespace FiringTeamWipePatcher
         /// <summary>A roster mod's setting, or null unless there's exactly one match.</summary>
         internal static Found Setting(string mod, string at)
         {
+            if (settings.TryGetValue(mod + "|" + at, out var already)) return already;
             var info = Installed(mod);
             var found = info == null ? new List<ConfigEntryBase>() : EntriesOf(info).Where(e => IsAt(e, at)).ToList();
-            return found.Count == 1 ? new Found { Mod = info, Entry = found[0], Known = KnownAt(info, found[0]) } : null;
+            return settings[mod + "|" + at] = found.Count == 1 ? new Found { Mod = info, Entry = found[0], Known = KnownAt(info, found[0]) } : null;
         }
 
         static RosterSetting KnownAt(PluginInfo mod, ConfigEntryBase entry) => Roster.Lines.SelectMany(l => l.Entries)

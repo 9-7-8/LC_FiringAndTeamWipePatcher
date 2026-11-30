@@ -190,7 +190,7 @@ namespace FiringTeamWipePatcher
             TimeOfDay.Instance.UpdateProfitQuotaCurrentTime();
         }
 
-        /// <summary>The round's seed, saved after landing. It can be different by the time the test checks what's left.</summary>
+        /// <summary>The round's seed, saved after landing.</summary>
         static int seed;
 
         /// <summary>Lands, then kills the only player, and lets the game do the rest.</summary>
@@ -544,7 +544,9 @@ namespace FiringTeamWipePatcher
         static List<int> Rolls(float chance)
         {
             var random = new System.Random(seed + 369);
-            var saved = Enumerable.Range(0, 12).Select(_ => random.NextDouble()).Skip(1).Select(n => n >= 1f - chance).ToList();
+            random.NextDouble(); // never Skip(1): LINQ can skip it without making the roll, so every later one would be wrong
+            var saved = new List<bool>();
+            for (int i = 0; i < 11; i++) saved.Add(random.NextDouble() >= 1f - chance);
             return saved.Select(body => saved.Count(s => s) - (body ? 1 : 0)).Distinct().ToList();
         }
 
@@ -568,6 +570,16 @@ namespace FiringTeamWipePatcher
                         Rolls(0.5f).Contains(Aboard(ScrapName).Count) && Aboard(GearName).Count == 10 ? null : $"{Counts()}, not {string.Join(" or ", Rolls(0.5f))}");
                 else Left("scrap = " + choice, scrap, 10);
                 if (choice == "old") Check("scrap = old: it's the old scrap", () => Aboard(ScrapName).All(g => g.scrapPersistedThroughRounds) ? null : "some of it's new");
+            }
+
+            // when several mods can do the same thing, only the first is usually picked. Each one has to work when it's the one deciding
+            foreach (var (owner, name) in new[] { ("KeepScrap", "KeepScrap (Dammsugare)"), ("LCNoPropsLost", "LCNoPropsLost") })
+            {
+                Settings.Died.Value = owner;
+                Choose("wipe.scrap", "all", name);
+                yield return Stock(5);
+                yield return EveryoneDies("scrap = all, with " + name);
+                Left("scrap = all, with " + name, 10, 10);
             }
 
             // gear and scrap together, with Save Our Loot doing both

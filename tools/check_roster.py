@@ -137,6 +137,8 @@ for (w, m), owner in deciders.items():
         problems.append(f"Deciders.cs: {m} ({owner}) doesn't match the roster")
 for line in lines:
     for c, e in entries(line):
+        if c and e['status'] == 'tested' and mods[e['mod']].get('off') != 'tested':
+            problems.append(f"{line['id']} / {e['mod']}: it's tested, but switching it off isn't, so it can't be used")
         if c and e['status'] in ('tested', 'seen') and ({'wipe': 'Died', 'fired': 'Fired'}[line['when']], e['mod']) not in deciders:
             problems.append(f"{line['id']} / {e['mod']}: it isn't in Deciders.cs, so it can't be used")
 
@@ -201,6 +203,10 @@ def code_for(m):
 
 
 for name, m in mods.items():
+    if set(m) - {'plugin', 'harmony', 'page', 'off'} or m.get('off', 'tested') != 'tested':
+        problems.append(f"{name}: the mod doesn't use something in its list")
+    if 'off' in m and not any(d == name for _, d in deciders):
+        problems.append(f"{name}: it has 'off', but it isn't in Deciders.cs")
     if m['page'] not in pages:
         problems.append(f"{name}: {m['page']} isn't on Thunderstore")
     has_config = m['plugin'].lower() in configs

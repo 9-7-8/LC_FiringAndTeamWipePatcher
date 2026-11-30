@@ -23,6 +23,8 @@ namespace FiringTeamWipePatcher
         public string Plugin { get; set; }
         public string Harmony { get; set; }
         public string Page { get; set; }
+        /// <summary>"tested" if its patches have been switched off and put back in a game test.</summary>
+        public string Off { get; set; }
     }
 
     internal class RosterLine
