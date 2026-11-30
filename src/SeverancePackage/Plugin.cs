@@ -24,6 +24,13 @@ namespace SeverancePackage
         {
             Log = Logger;
             Rules.Bind(Config);
+            if (SelfTest.Wanted) SelfTest.Start();
+            if (SelfTest.Control)
+            {
+                // none of our patches, and no changes to other mods: the menu and lobby patches make those
+                Log.LogInfo($"{Name} {Version} loaded for a control test. Its rules are off");
+                return;
+            }
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Plugin).Assembly);
             Cupboard.Patch(harmony);
