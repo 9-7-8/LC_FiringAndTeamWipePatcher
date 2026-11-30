@@ -18,7 +18,7 @@ dies or you're fired. They do the work, and Firing & Team Wipe Patcher keeps the
 [CupboardWipeProtection](https://thunderstore.io/c/lethal-company/p/TheWilczur/CupboardWipeProtection/) (not supported yet).
 At the ship's terminal, you'll choose **what happens**, not which mod does it. For example, if one mod saves half your scrap
 after a team wipe and another saves all of it, you'll pick how much is saved. There's a line for everything your installed mods
-affect, even if only one mod does. **This is in the new version, and hasn't been tested in the game yet.**
+affect, even if only one mod does. **This is in the new version, and has only been tested with one player.** Choices that haven't passed a game test say "not ready yet".
 
 ## What the current code is meant to do
 This is being changed to match the plan above, so some of it may be removed.

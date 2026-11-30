@@ -1,13 +1,14 @@
 #!/bin/sh
 # Runs the game test: starts Lethal Company through Steam with a test profile, waits for the mod to write its results and
 # quit, then prints them. Make the profile with make_test_profile.py first.
-# Usage: sh tools/selftest.sh alone|control|each|noinsurance|connect|menu-wipe|menu-fired
+# Usage: sh tools/selftest.sh alone|control|each|noinsurance|connect|menu-wipe|menu-fired [strict]
 #   alone: only this mod and what it needs. It has to match the normal game
 #   control: every mod, with our patches off. It shows what they do by themselves
 #   each: every mod, with each one put in charge in turn
 #   connect: every mod, with only LCNoPropsLost and Safe Solo Scrap put in charge, before and after insurance is bought
 #   menu-wipe and menu-fired: every mod, picking each choice for that event as someone at the terminal would
 #   noinsurance: without Scrap Insurance, with only LCNoPropsLost and Safe Solo Scrap put in charge
+#   strict: only use what's marked as tested in the roster, as in normal play
 # It never runs while the game is open, or with less than 5.5 GB of memory free. The whole save folder is copied first
 # (save_guard.py). Once the game has closed, the player's own files are put back if they changed.
 case "$1" in alone|control|each|noinsurance|connect|menu-wipe|menu-fired) ;; *) echo "Use alone, control, each, noinsurance, connect, menu-wipe or menu-fired."; exit 2;; esac
@@ -39,6 +40,7 @@ rm -rf "$BASE/BepInEx/config" && mkdir "$BASE/BepInEx/config" || exit 2
 
 FLAGS="--ftwp-selftest"; [ "$1" = "control" ] && FLAGS="$FLAGS --ftwp-control"; [ "$1" = "alone" ] && FLAGS="$FLAGS --ftwp-alone"; [ "$1" = "noinsurance" ] && FLAGS="$FLAGS --ftwp-transpilers"; [ "$1" = "connect" ] && FLAGS="$FLAGS --ftwp-connect"
 case "$1" in menu-*) FLAGS="$FLAGS --ftwp-$1";; esac
+case "$2" in "") ;; strict) FLAGS="$FLAGS --ftwp-strict";; *) echo "The only option is strict."; exit 2;; esac
 echo "Starting Lethal Company ($PROFILE, $1)..."
 # from outside this folder: Steam can stay open, and Windows can't rename the folder it was started from
 cd / || exit 2

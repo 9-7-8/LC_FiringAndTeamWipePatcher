@@ -19,13 +19,16 @@ namespace FiringTeamWipePatcher
     /// --ftwp-transpilers: the same, but only the two mods whose transpilers look for code that another mod might change.
     /// --ftwp-connect: those two with Scrap Insurance installed, before and after it's bought.
     /// --ftwp-menu-wipe and --ftwp-menu-fired: picks each choice for that event, as someone at the terminal would. These are the
-    /// tests a choice has to pass to be marked as tested in the roster.</summary>
+    /// tests a choice has to pass to be marked as tested in the roster.
+    /// --ftwp-strict (with any of these): only use what's marked as tested, as in normal play.</summary>
     internal static class SelfTest
     {
         const string SaveName = "FiringTeamWipeSelfTest", ScrapName = "Metal sheet", GearName = "Shovel";
 
         static bool HasFlag(string flag) => Environment.GetCommandLineArgs().Contains(flag);
         internal static readonly bool Wanted = HasFlag("--ftwp-selftest");
+        /// <summary>Use choices and mods that haven't been marked as tested yet.</summary>
+        internal static readonly bool Untested = Wanted && !HasFlag("--ftwp-strict");
         internal static readonly bool Control = Wanted && HasFlag("--ftwp-control");
         static readonly bool Alone = Wanted && HasFlag("--ftwp-alone"), Connect = Wanted && HasFlag("--ftwp-connect"),
             MenuWipe = Wanted && HasFlag("--ftwp-menu-wipe"), MenuFired = Wanted && HasFlag("--ftwp-menu-fired"),
@@ -102,7 +105,7 @@ namespace FiringTeamWipePatcher
         static void Finish()
         {
             string head = failed > 0 ? $"{failed} FAILED, {passed} passed" : passed == 0 ? "1 FAILED: nothing was checked" : $"ALL PASSED ({passed})";
-            File.WriteAllLines(ResultsFile, new[] { head + (Control ? " [control: our patches are off]" : Alone ? " [alone]" : "") }.Concat(results));
+            File.WriteAllLines(ResultsFile, new[] { head + (Control ? " [control: our patches are off]" : Alone ? " [alone]" : "") + (Untested ? "" : " [strict]") }.Concat(results));
             if (File.Exists(SaveFile)) File.Delete(SaveFile);
             Application.Quit();
         }
@@ -643,6 +646,8 @@ namespace FiringTeamWipePatcher
                 foreach (var (id, wanted) in new[] { (tv, tvs), (suit, suits), (teleporter, teleporters) })
                     Check($"{what}: {Unlockables[id].unlockableName} {(wanted == 1 ? "kept" : "lost")}", () => (wanted == 1 ? Kept(id) : Copies(id) == 0 && !Unlockables[id].inStorage) ? null
                         : $"there are {Copies(id)}, unlocked {Unlockables[id].hasBeenUnlockedByPlayer}, in storage {Unlockables[id].inStorage}");
+                if (Line("line|fired.furniture").Value == "Kept, and put in storage")
+                    Check($"{what}: the Television is in storage, as the menu says", () => Unlockables[tv].inStorage && Copies(tv) == 0 ? null : "it isn't");
                 if (line == null) continue;
                 Check($"{what}: the menu still says the same", () => Line("line|" + line)?.Picks.FirstOrDefault(p => p.Now)?.Id == choice ? null : "it doesn't");
             }

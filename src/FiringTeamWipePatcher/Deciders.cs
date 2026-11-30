@@ -94,7 +94,7 @@ namespace FiringTeamWipePatcher
         internal static bool Installed(Decider d) => d.Methods.Any(m => Has(d, m));
 
         /// <summary>Only tested choices can be used. A game test can also use ones that haven't passed yet.</summary>
-        internal static bool Ready(string status) => status == "tested" || (SelfTest.Wanted && (status == "seen" || status == "read"));
+        internal static bool Ready(string status) => status == "tested" || (SelfTest.Untested && (status == "seen" || status == "read"));
 
         /// <summary>"wipe" or "fired", as the roster says it.</summary>
         internal static string InRoster(When when) => when == When.Fired ? "fired" : "wipe";
@@ -102,7 +102,7 @@ namespace FiringTeamWipePatcher
         /// <summary>It's installed, it has every patch we expect, none of them have failed to switch, and switching it off has
         /// been tested. Only supported mods are ever switched off.</summary>
         internal static bool Supported(Decider d) => d.Methods.All(m => Has(d, m)) && !failed.Any(f => f.owner == d.Owner) && OtherMods.Roster != null
-            && (OtherMods.Roster.Mods[d.Mod].Off == "tested" || SelfTest.Wanted);
+            && (OtherMods.Roster.Mods[d.Mod].Off == "tested" || SelfTest.Untested);
 
         static bool HasChoice(Decider d) => OtherMods.Roster.Lines.Any(l => l.IsChoice && l.When == InRoster(d.When) && l.Entries.Any(e => e.Mod == d.Mod && Ready(e.Status)));
 
