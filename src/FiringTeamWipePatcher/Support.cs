@@ -83,6 +83,7 @@ namespace FiringTeamWipePatcher
             // it hides some of its own objects while items are removed, then shows them again
             "Toybox.LittleCompany",
             // these only clean up, or do something unrelated, when a round ends
+            "Junypai.GamblersMod", "BlobyBlob.GamblersMod", "Hamm3rhart.GamblersMod", "PaLaS0.InsanityRemastered",
             "Sculas.BrutalCompanyAdditions", "windblownleaves.problematicpilotry", "WarpWorld.CrowdControl", "LethalVibrations",
             "33mamaster.LifetimeCruiserWarranty", // a fine for leaving the Cruiser behind
         };

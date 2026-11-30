@@ -1,11 +1,10 @@
-"""Makes the Severance-SelfTest profile, with every conflicting mod at once. It never changes another profile, and it
+"""Makes a test profile: FTWP-All, with the reviewed conflicting mods that can run together, or FTWP-Alone, with only what this mod needs. It never changes another profile, and it
 won't replace a profile that's already there. Nothing is run.
 
-    python -I make_test_profile.py <Thunderstore list .json> <folder of reviewed DLLs> <source profile> <core profile> [bob123]
+    python -I make_test_profile.py <Thunderstore list .json> <folder of reviewed DLLs> <source profile> <core profile> all|alone
 
 Mods come from the source profile if it has them (it's only read from). The rest are downloaded, and each of their DLLs has
-to match the reviewed one exactly. BepInEx itself comes from the core profile. With bob123, Bob123's Keep Scrap is used
-instead of Dammsugare's KeepScrap: they have the same plugin ID, so BepInEx only loads one."""
+to match the reviewed one exactly. BepInEx itself comes from the core profile."""
 import hashlib
 import io
 import json
@@ -18,9 +17,11 @@ import zipfile
 
 sys.stdout.reconfigure(encoding='utf8')
 listing, reviewed, source, core = sys.argv[1:5]
-bob = 'bob123' in sys.argv[5:]
+kind = sys.argv[5]
+if kind not in ('all', 'alone'):
+    sys.exit('use all or alone')
 profiles = os.path.join(os.environ['APPDATA'], 'Thunderstore Mod Manager', 'DataFolder', 'LethalCompany', 'profiles')
-target = os.path.join(profiles, 'Severance-SelfTest' + ('-Bob123' if bob else ''))
+target = os.path.join(profiles, 'FTWP-All' if kind == 'all' else 'FTWP-Alone')
 if os.path.exists(target):
     sys.exit('the profile already exists, so nothing was changed: ' + os.path.basename(target))
 src, out = os.path.join(profiles, source, 'BepInEx'), os.path.join(target, 'BepInEx')
@@ -28,10 +29,11 @@ src, out = os.path.join(profiles, source, 'BepInEx'), os.path.join(target, 'BepI
 mods = {p['full_name']: p for p in json.load(open(listing, encoding='utf8'))}
 LEFT_OUT = {
     'Kirpichyov-SaveShipItemsOnDeath',  # may write to the wrong place in the game's memory
-    'Dammsugare-KeepScrap' if bob else 'Bob123-Keep_Scrap',
+    'Bob123-Keep_Scrap',  # it calls a game method that's gone, and has the same plugin ID as Dammsugare's
+    'TheBeeTeam-PersistentPurchases',  # it breaks a method KeepUnlocks needs, so it's tested by itself
 }
 OURS = {'9_7_8-CompanyRnD'}
-todo = [n for n in os.listdir(reviewed) if n not in LEFT_OUT] + [
+todo = ['WhiteSpike-Interactive_Terminal_API'] if kind == 'alone' else [n for n in os.listdir(reviewed) if n not in LEFT_OUT] + [
     'malco-Lategame_Upgrades', 'ShaosilGaming-GeneralImprovements', 'ScienceBird-ScienceBird_Tweaks', 'Zigzag-SelfSortingStorage',
     'ButteryStancakes-ButteryFixes', 'WhiteSpike-Interactive_Terminal_API', *OURS]
 needed = set()
@@ -105,4 +107,4 @@ for name in sorted(needed):
     copied += 1
     print(name, '| copied from', source)
 dlls = sum(n.lower().endswith('.dll') for _, _, names in os.walk(os.path.join(out, 'plugins')) for n in names)
-print(f'made {os.path.basename(target)}: {len(needed)} mods ({copied} copied), {dlls} plugin DLLs. Left out: {", ".join(sorted(LEFT_OUT))}')
+print(f'made {os.path.basename(target)}: {len(needed)} mods ({copied} copied), {dlls} plugin DLLs. Left out on purpose: {", ".join(sorted(LEFT_OUT)) if kind == "all" else "every other mod"}')

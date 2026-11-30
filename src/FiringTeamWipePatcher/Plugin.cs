@@ -27,12 +27,14 @@ namespace FiringTeamWipePatcher
         {
             Log = Logger;
             Settings.Bind(Config);
-            Safety.Setup(new Harmony(Guid));
+            if (!SelfTest.Control) Safety.Setup(new Harmony(Guid)); // without our patches, nothing else is changed
             Menu.Register(); // even if it's off, because the menu says why
             // the game destroys the object this plugin is on, so this needs its own
             var go = new GameObject("FiringTeamWipePatcher.Runner") { hideFlags = HideFlags.HideAndDontSave };
             DontDestroyOnLoad(go);
-            go.AddComponent<Runner>().StartCoroutine(Support.ShowWarnings());
+            var runner = go.AddComponent<Runner>();
+            runner.StartCoroutine(Support.ShowWarnings());
+            if (SelfTest.Wanted) SelfTest.Start(runner);
             Log.LogInfo($"{Name} {Version} loaded");
         }
     }

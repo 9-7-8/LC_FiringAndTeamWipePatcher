@@ -1,17 +1,20 @@
 #!/bin/sh
 # Runs the game test: starts Lethal Company through Steam with a test profile, waits for the mod to write its results and
 # quit, then prints them. Make the profile with make_test_profile.py first.
-# Usage: sh tools/selftest.sh control|rules [bob123]
+# Usage: sh tools/selftest.sh alone|control|each
+#   alone: only this mod and what it needs. It has to match the normal game
+#   control: every mod, with our patches off. It shows what they do by themselves
+#   each: every mod, with each one put in charge in turn
 # It never runs while the game is open, or with less than 5.5 GB of memory free. The whole save folder is copied first
 # (save_guard.py). Once the game has closed, the player's own files are put back if they changed.
-case "$1" in control|rules) ;; *) echo "Use control or rules."; exit 2;; esac
-PROFILE="Severance-SelfTest"; [ "$2" = "bob123" ] && PROFILE="Severance-SelfTest-Bob123"
+case "$1" in alone|control|each) ;; *) echo "Use alone, control or each."; exit 2;; esac
+PROFILE="FTWP-All"; [ "$1" = "alone" ] && PROFILE="FTWP-Alone"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 BASE="$(cygpath -u "$APPDATA")/Thunderstore Mod Manager/DataFolder/LethalCompany/profiles/$PROFILE"
-RESULTS="$BASE/BepInEx/Severance-selftest.txt"
+RESULTS="$BASE/BepInEx/FiringTeamWipe-selftest.txt"
 STEAM="/c/Program Files (x86)/Steam/steam.exe"
-DLL="$REPO/src/SeverancePackage/bin/Release/netstandard2.1/SeverancePackage.dll"
-OUT="$REPO/results/$(date +%Y-%m-%d--%H-%M-%S)-$1${2:+-$2}"
+DLL="$REPO/src/FiringTeamWipePatcher/bin/Release/netstandard2.1/FiringTeamWipePatcher.dll"
+OUT="$REPO/results/$(date +%Y-%m-%d--%H-%M-%S)-$1"
 # tasklist's first line is blank when the game IS open, so search all of it
 running() { tasklist //FI "IMAGENAME eq Lethal Company.exe" //NH | grep -qi "lethal company"; }
 
@@ -22,13 +25,13 @@ FREE=$(powershell -NoProfile -Command "[int]((Get-CimInstance Win32_OperatingSys
 echo "Memory free: $FREE MB"
 [ "$FREE" -ge 5500 ] || { echo "Not enough memory free: not starting."; exit 3; }
 
-mkdir -p "$OUT" "$BASE/BepInEx/plugins/SeverancePackage" || exit 2
+mkdir -p "$OUT" "$BASE/BepInEx/plugins/FiringTeamWipePatcher" || exit 2
 python -I "$REPO/tools/save_guard.py" selftest > "$OUT/save-guard-selftest.txt" || { echo "The save guard's own tests failed: not starting."; exit 4; }
 python -I "$REPO/tools/save_guard.py" before "$(cygpath -w "$OUT/saves-before")" || { echo "Couldn't copy the saves: not starting."; exit 4; }
-cp "$DLL" "$BASE/BepInEx/plugins/SeverancePackage/" && cmp -s "$DLL" "$BASE/BepInEx/plugins/SeverancePackage/SeverancePackage.dll" || exit 2
+cp "$DLL" "$BASE/BepInEx/plugins/FiringTeamWipePatcher/" && cmp -s "$DLL" "$BASE/BepInEx/plugins/FiringTeamWipePatcher/FiringTeamWipePatcher.dll" || exit 2
 rm -f "$RESULTS" "$BASE/BepInEx/LogOutput.log"
 
-FLAGS="--severance-selftest"; [ "$1" = "control" ] && FLAGS="$FLAGS --severance-control"
+FLAGS="--ftwp-selftest"; [ "$1" = "control" ] && FLAGS="$FLAGS --ftwp-control"; [ "$1" = "alone" ] && FLAGS="$FLAGS --ftwp-alone"
 echo "Starting Lethal Company ($PROFILE, $1)..."
 # from outside this folder: Steam can stay open, and Windows can't rename the folder it was started from
 cd / || exit 2
@@ -43,6 +46,7 @@ fi
 # the mod stops itself after 25 minutes, so give it up to 30 before saying it's stuck
 i=0; while [ $i -lt 900 ] && running; do sleep 2; i=$((i+1)); done
 cp "$BASE/BepInEx/LogOutput.log" "$OUT/" 2>/dev/null
+cp "$(cygpath -u "$LOCALAPPDATA")/../LocalLow/ZeekerssRBLX/Lethal Company/Player.log" "$OUT/" 2>/dev/null   # has Unity's own errors
 cp "$RESULTS" "$OUT/" 2>/dev/null
 if running; then
   # never close it by name: it might not be the test's game
