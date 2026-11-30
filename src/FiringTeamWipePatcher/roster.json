@@ -7,6 +7,7 @@
     "status: 'seen' = we saw this result in a game test. 'read' = we've read the code for it, but not seen it. 'tested' = someone could pick it at the terminal in a game test, and the right things were left. Only tested ones can be picked. 'failed' = it didn't work in at least one game test. 'blocked' = it can't be used, and 'why' says why.",
     "off = 'tested' means its patches have been switched off and put back in a game test (runs 6 to 12). Only those mods are ever switched off, and any other mod that can decide an event blocks its choices. normal_game (below) = whether switching off every supported mod for that event is tested.",
     "fix = with that other mod installed, this one only works with our fix for these exact plugin versions (Connections.cs). With any other version, don't offer it.",
+    "split = our code lets this line be chosen by itself, for this exact plugin version (Splitting.cs). tested = which mods have passed a game test deciding the rest, or 'normal game'.",
     "{value} in a choice's text is replaced by the mod's real setting, so the text is never out of date. set = the settings that choice needs. settings = the ones people can change. unit = 'fraction' if 1 means 100%, or 'percent'. start = the amount to start from if the current one would give a different choice.",
     "and = more text if another setting changes the result ('is' or 'not' says when). text = what to show for this mod instead of the choice's text.",
     "Two mods can only share a choice if their results are the same. A choice with fewer 'set' values is used for a mod's current settings only if none with more fits.",
@@ -325,14 +326,14 @@
     {
       "id": "fired.scrap", "when": "fired", "label": "Scrap on the ship", "kind": "choice",
       "choices": [
-        { "id": "kept", "text": "All of it is kept", "by": [ { "mod": "KeepFurniture", "status": "tested", "also": { "fired.furniture": "kept", "fired.suits": "kept", "fired.upgrades": "kept", "fired.gear": "kept" }, "why": "It's the only mod we've found that does this." } ] },
+        { "id": "kept", "text": "All of it is kept", "by": [ { "mod": "KeepFurniture", "status": "tested", "split": { "version": "1.0.0.0", "tested": [] }, "also": { "fired.furniture": "kept", "fired.suits": "kept", "fired.upgrades": "kept", "fired.gear": "kept" }, "why": "It's the only mod we've found that does this." } ] },
         { "id": "lost", "text": "All of it is lost, like the normal game", "normal_game": true, "by": [] }
       ]
     },
     {
       "id": "fired.gear", "when": "fired", "label": "Gear on the ship", "kind": "choice",
       "choices": [
-        { "id": "kept", "text": "All of it is kept", "by": [ { "mod": "KeepFurniture", "status": "tested", "also": { "fired.furniture": "kept", "fired.suits": "kept", "fired.upgrades": "kept", "fired.scrap": "kept" } } ] },
+        { "id": "kept", "text": "All of it is kept", "by": [ { "mod": "KeepFurniture", "status": "tested", "split": { "version": "1.0.0.0", "tested": [] }, "also": { "fired.furniture": "kept", "fired.suits": "kept", "fired.upgrades": "kept", "fired.scrap": "kept" } } ] },
         { "id": "lost", "text": "All of it is lost, like the normal game", "normal_game": true, "by": [] }
       ]
     },

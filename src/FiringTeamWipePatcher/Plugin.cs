@@ -34,6 +34,7 @@ namespace FiringTeamWipePatcher
             DontDestroyOnLoad(go);
             var runner = go.AddComponent<Runner>();
             runner.StartCoroutine(Support.ShowWarnings());
+            runner.StartCoroutine(Splitting.Watch());
             if (SelfTest.Wanted) SelfTest.Start(runner);
             Log.LogInfo($"{Name} {Version} loaded");
         }
@@ -41,7 +42,7 @@ namespace FiringTeamWipePatcher
 
     internal static class Settings
     {
-        internal static ConfigEntry<string> Died, Fired, Pin;
+        internal static ConfigEntry<string> Died, Fired, Separately, Pin;
         internal static ConfigEntry<bool> RequirePin, OnlyAtStartOfRun, Enabled;
         internal static ConfigEntry<Access> Terminal;
 
@@ -51,11 +52,12 @@ namespace FiringTeamWipePatcher
             Enabled = c.Bind("General", "Enabled", true, "Switch off conflicting patches while the game is running. Turning this off puts them back.");
             Died = c.Bind("In charge", "WhenEveryoneDies", "", InCharge);
             Fired = c.Bind("In charge", "WhenFired", "", InCharge);
+            Separately = c.Bind("In charge", "WhenFiredSeparately", "", "The terminal sets this too. It's whether scrap and gear are kept or lost when you're fired, if that's chosen separately (it needs KeepFurniture by PixL). Example: fired.scrap=kept,fired.gear=lost");
             Terminal = c.Bind("Terminal", "Access", Access.HostOnly, "Who can change things at the ship's terminal: Off, HostOnly or Everyone.");
             RequirePin = c.Bind("Terminal", "RequirePin", false, "Ask for the PIN before anything can be changed at the terminal.");
             Pin = c.Bind("Terminal", "Pin", "0000", "The PIN, if RequirePin is on. Digits only. Everyone knows the default, so change it.");
             OnlyAtStartOfRun = c.Bind("Terminal", "OnlyAtStartOfRun", false, "Only let the terminal change things at the start of a run: in orbit, before the first day has passed.");
-            foreach (ConfigEntryBase e in new ConfigEntryBase[] { Enabled, Died, Fired }) OnChange(e);
+            foreach (ConfigEntryBase e in new ConfigEntryBase[] { Enabled, Died, Fired, Separately }) OnChange(e);
         }
 
         static void OnChange(ConfigEntryBase e) => e.ConfigFile.SettingChanged += (_, change) =>

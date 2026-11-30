@@ -20,6 +20,7 @@ namespace FiringTeamWipePatcher
     /// --ftwp-connect: those two with Scrap Insurance installed, before and after it's bought.
     /// --ftwp-menu-wipe and --ftwp-menu-fired: picks each choice for that event, as someone at the terminal would. These are the
     /// tests a choice has to pass to be marked as tested in the roster.
+    /// --ftwp-menu-split: scrap and gear chosen separately when fired, with each mod, and the normal game, deciding the rest.
     /// --ftwp-strict (with any of these): only use what's marked as tested, as in normal play.</summary>
     internal static class SelfTest
     {
@@ -31,7 +32,7 @@ namespace FiringTeamWipePatcher
         internal static readonly bool Untested = Wanted && !HasFlag("--ftwp-strict");
         internal static readonly bool Control = Wanted && HasFlag("--ftwp-control");
         static readonly bool Alone = Wanted && HasFlag("--ftwp-alone"), Connect = Wanted && HasFlag("--ftwp-connect"),
-            MenuWipe = Wanted && HasFlag("--ftwp-menu-wipe"), MenuFired = Wanted && HasFlag("--ftwp-menu-fired"),
+            MenuWipe = Wanted && HasFlag("--ftwp-menu-wipe"), MenuFired = Wanted && HasFlag("--ftwp-menu-fired"), MenuSplit = Wanted && HasFlag("--ftwp-menu-split"),
             Transpilers = Connect || (Wanted && HasFlag("--ftwp-transpilers"));
 
         static readonly List<string> results = new List<string>(), errors = new List<string>();
@@ -140,13 +141,14 @@ namespace FiringTeamWipePatcher
 
             if (Alone) yield return AloneRun();
             else if (Control) yield return ControlRun();
-            else if (MenuWipe || MenuFired)
+            else if (MenuWipe || MenuFired || MenuSplit)
             {
                 Settings.Enabled.ConfigFile.SaveOnConfigSet = false; // what's picked isn't kept for the next run
                 CheckLines();
                 ReadMenu();
                 if (MenuWipe) yield return MenuWipeRun();
-                else yield return MenuFiredRun();
+                else if (MenuFired) yield return MenuFiredRun();
+                else yield return MenuSplitRun();
                 Check("nothing failed to switch during the test", () => Deciders.Failed.Any() ? string.Join(", ", Deciders.Failed) : null);
             }
             else yield return EachInCharge();
@@ -651,6 +653,72 @@ namespace FiringTeamWipePatcher
                 if (line == null) continue;
                 Check($"{what}: the menu still says the same", () => Line("line|" + line)?.Picks.FirstOrDefault(p => p.Now)?.Id == choice ? null : "it doesn't");
             }
+        }
+
+        static IEnumerator MenuSplitRun()
+        {
+            int tv = Find("Television"), suit = Find("Hazard suit"), teleporter = Find("Teleporter"), table = Find("Table");
+            Check("find the television, hazard suit, teleporter and table", () => new[] { tv, suit, teleporter, table }.All(i => i >= 0) ? null : $"{tv}, {suit}, {teleporter}, {table}");
+            if (new[] { tv, suit, teleporter, table }.Any(i => i < 0)) yield break;
+            const string KF = "KeepFurniture (PixL)", KU = "KeepUnlocks", PPR = "PersistentPurchasesRewritten";
+            Check("nothing is chosen separately at first, and none of those patches are on", () => Settings.Separately.Value != "" ? Settings.Separately.Value : Splitting.IsOn ? "they're on" : null);
+            // each step changes one line. The last ones use the normal game, set directly because the menu prefers a mod that gives the same result
+            var steps = new (string line, string choice, string mod, int tvs, int suits, int teleporters, int scrap, int gear)[]
+            {
+                ("fired.gear", "lost", KF, 1, 1, 1, 10, 0),
+                ("fired.scrap", "lost", KF, 1, 1, 1, 0, 0),
+                ("fired.gear", "kept", KF, 1, 1, 1, 0, 10),
+                ("fired.furniture", "lost", KU, 0, 1, 1, 0, 10),
+                ("fired.scrap", "kept", KU, 0, 1, 1, 10, 10),
+                ("fired.gear", "lost", KU, 0, 1, 1, 10, 0),
+                ("fired.furniture", "listed", PPR, 1, 1, 0, 10, 0),
+                ("fired.gear", "kept", PPR, 1, 1, 0, 10, 10),
+                ("fired.scrap", "lost", PPR, 1, 1, 0, 0, 10),
+                (null, "fired.gear=kept", null, 0, 0, 0, 0, 10),
+                (null, "fired.scrap=kept", null, 0, 0, 0, 10, 0),
+                (null, "fired.gear=kept,fired.scrap=kept", null, 0, 0, 0, 10, 10),
+            };
+            foreach (var (line, choice, mod, tvs, suits, teleporters, scrap, gear) in steps)
+            {
+                string what = line == null ? "normal game, " + choice : $"{line} = {choice}, with {mod}";
+                if (line != null) Choose(line, choice, mod);
+                else
+                {
+                    Settings.Separately.Value = choice;
+                    yield return NormalGame(When.Fired);
+                }
+                Check($"{what}: the patches that choose them separately are on", () => Splitting.IsOn ? null : "they aren't");
+                foreach (int id in new[] { tv, suit, teleporter, table }) yield return Buy(id);
+                yield return Stock();
+                // as if a player had put them there: items on furniture are its children
+                var furniture = Object.FindObjectsOfType<PlaceableShipObject>().FirstOrDefault(p => p.unlockableID == table)?.parentObject;
+                var onTable = Aboard(ScrapName).Take(3).Concat(Aboard(GearName).Take(3)).ToList();
+                Check($"{what}: set up: 3 scrap and 3 gear on the table", () => furniture == null ? "there's no table" : onTable.Count == 6 ? null : $"only {onTable.Count}");
+                if (furniture != null) foreach (var item in onTable) item.transform.SetParent(furniture.transform, true);
+                yield return GetFired(what);
+                yield return new WaitForSecondsRealtime(8f);
+                Left(what, scrap, gear);
+                Check($"{what}: everything that's kept is inside the ship", () =>
+                {
+                    var outside = Aboard(ScrapName).Concat(Aboard(GearName)).Where(g => !Ship.shipInnerRoomBounds.bounds.Contains(g.transform.position)).ToList();
+                    return outside.Count == 0 ? null : $"{outside.Count} aren't. The first is at {outside[0].transform.position}, and the ship is {Ship.shipInnerRoomBounds.bounds}";
+                });
+                foreach (var (id, wanted) in new[] { (tv, tvs), (suit, suits), (teleporter, teleporters) })
+                    Check($"{what}: {Unlockables[id].unlockableName} {(wanted == 1 ? "kept" : "lost")}", () => (wanted == 1 ? Kept(id) : Copies(id) == 0 && !Unlockables[id].inStorage) ? null
+                        : $"there are {Copies(id)}, unlocked {Unlockables[id].hasBeenUnlockedByPlayer}, in storage {Unlockables[id].inStorage}");
+                Check($"{what}: the menu says the same", () =>
+                {
+                    string now = string.Join(", ", new[] { "fired.scrap", "fired.gear" }.Select(l => Line("line|" + l)?.Picks.FirstOrDefault(p => p.Now)?.Id));
+                    string wanted = $"{(scrap > 0 ? "kept" : "lost")}, {(gear > 0 ? "kept" : "lost")}";
+                    return now == wanted ? null : $"it says {now}, not {wanted}";
+                });
+            }
+            Settings.Separately.Value = "";
+            Settings.Fired.Value = "";
+            Check("with nothing chosen separately, none of those patches are on", () => Deciders.PatchesOn(Deciders.Furniture).Any(p => p.patch.owner.StartsWith(Plugin.Guid)) ? "some are" : null);
+            Settings.Enabled.Value = false;
+            Check("turned off, every mod's patches are back in their original order", PatchOrder.Difference);
+            Settings.Enabled.Value = true;
         }
 
         /// <summary>Checks Harmony's own list of patches, not just our record of them.</summary>

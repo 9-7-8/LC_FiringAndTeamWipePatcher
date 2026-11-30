@@ -64,11 +64,13 @@ static class Program
         public bool NormalReady = true;
         public string Unsure;
         public Roster Roster = Read();
+        public Dictionary<string, string> Split = new Dictionary<string, string>();
+        public Func<RosterEntry, string, bool> CanSplit = (e, m) => false;
 
         public Game(string when, params string[] mods) { When = when; Mods = mods; Deciding = mods.FirstOrDefault(); }
 
         public Planner Plan => new Planner(Roster, When, Mods, Deciding, Unsure, (m, at) => Settings.TryGetValue(m + "|" + at, out string v) ? v : null,
-            (m, at, v) => Settings.ContainsKey(m + "|" + at) ? Tidy(v) : null, e => Ready(e.Status), Works, NormalReady);
+            (m, at, v) => Settings.ContainsKey(m + "|" + at) ? Tidy(v) : null, e => Ready(e.Status), Works, NormalReady, Split, (e, m) => Mods.Contains(e.Mod) && CanSplit(e, m));
 
         public string Now(string line) { var p = Plan; return p.Now[p.Lines.First(l => l.Id == line)].Text; }
 
@@ -94,6 +96,7 @@ static class Program
             if (plan == null) return "there's no plan";
             foreach (var s in plan.Set) Settings[plan.Mod + "|" + s.Key] = s.Value;
             Deciding = plan.Mod;
+            Split = plan.Split;
             var after = Plan;
             string now = after.Now[after.Lines.First(l => l.Id == line)].Choice?.Id;
             var others = after.Lines.Where(l => l.Id != line && after.Now[l].Text != before.Now[l].Text).Select(l => l.Label + ": " + after.Now[l].Text);
@@ -197,6 +200,29 @@ static class Program
         Check("and it can be fixed by picking something else", broken.Show("wipe.gear", "all"),
             "SaveOurLoot: All of it is kept, like the normal game {EquipmentLoss|EquipmentLossEnabled=false} []");
 
+        // scrap and gear can be chosen separately, if KeepFurniture is installed
+        Game Apart(params string[] mods) => new Game("fired", mods) { CanSplit = (e, m) => true };
+        string Where(Game g) => (g.Deciding ?? "normal") + " " + string.Join(",", g.Split.OrderBy(x => x.Key).Select(x => x.Key + "=" + x.Value));
+        var all = Apart("KeepFurniture", "PersistentPurchasesRewritten", "KeepUnlocks");
+        Check("apart: nothing is chosen separately if it doesn't need to be", (all.Find("fired.scrap", "kept").Split.Count).ToString(), "0");
+        Check("apart: losing gear changes nothing else", all.Show("fired.gear", "lost"), "KeepFurniture: All of it is lost, like the normal game {} []");
+        Check("apart: that works", all.Use("fired.gear", "lost") + Where(all), "KeepFurniture fired.gear=lost");
+        Check("apart: then losing furniture changes nothing else, and still keeps scrap", all.Show("fired.furniture", "lost"),
+            "KeepUnlocks: Lost, like the normal game {Gameplay|KeepUpgrades=true} []");
+        Check("apart: that works too", all.Use("fired.furniture", "lost") + Where(all), "KeepUnlocks fired.scrap=kept");
+        Check("apart: losing scrap goes back to nothing being separate", all.Use("fired.scrap", "lost") + Where(all), "KeepUnlocks ");
+        var two3 = Apart("KeepFurniture");
+        Check("apart: KeepFurniture by itself can lose both, one at a time", two3.Use("fired.scrap", "lost") + two3.Use("fired.gear", "lost") + Where(two3),
+            "KeepFurniture fired.gear=lost,fired.scrap=lost");
+        Check("apart: or keep only scrap, with the normal game deciding the rest", string.Join(" | ", two3.Use("fired.scrap", "kept"), two3.Use("fired.furniture", "lost"), Where(two3)),
+            " |  | normal fired.scrap=kept");
+        Check("apart: without KeepFurniture, there's no way to keep scrap", Apart("KeepUnlocks").Show("fired.scrap", "kept"), "none");
+        var notYet = Apart("KeepFurniture", "KeepUnlocks");
+        notYet.CanSplit = (e, m) => m == "KeepFurniture";
+        notYet.Use("fired.gear", "lost");
+        Check("apart: it isn't used with a mod it hasn't been tested with", string.Join("; ", notYet.Find("fired.furniture", "lost")?.Changes ?? new List<string> { "none" }),
+            "Scrap on the ship: All of it is lost, like the normal game");
+
         // what isn't ready or known
         var none = new Game("fired", "KeepFurniture", "KeepUnlocks") { Ready = s => s == "tested", NormalReady = false, Roster = Tested((choice, e) => false) };
         Check("nothing can be picked until it's tested", string.Join("", none.Plan.Lines.SelectMany(l => l.Choices.Select(c => none.Show(l.Id, c.Id))).Distinct()),
@@ -220,11 +246,14 @@ static class Program
             () => new Game("wipe", "SaveOurLoot", "Enhancer", "ScrapLossBalancer"),
             () => new Game("fired", "KeepFurniture", "PersistentPurchasesRewritten", "KeepUnlocks"),
             () => new Game("fired", "KeepUnlocks", "PersistentPurchasesRewritten"),
+            () => Apart("KeepFurniture", "PersistentPurchasesRewritten", "KeepUnlocks"),
+            () => Apart("KeepFurniture", "KeepUnlocks"),
+            () => Apart("KeepFurniture"),
         })
         {
-            var all = make().Plan.Lines.SelectMany(l => l.Choices.Select(c => (line: l.Id, choice: c.Id))).ToList();
-            foreach (var first in all.Prepend((null, null)))
-                foreach (var second in all)
+            var every = make().Plan.Lines.SelectMany(l => l.Choices.Select(c => (line: l.Id, choice: c.Id))).ToList();
+            foreach (var first in every.Prepend((null, null)))
+                foreach (var second in every)
                 {
                     var game = make();
                     if (first.Item1 != null && (game.Find(first.Item1, first.Item2) == null || game.Use(first.Item1, first.Item2) != "")) continue;

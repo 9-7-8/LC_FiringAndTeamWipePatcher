@@ -144,7 +144,7 @@ namespace FiringTeamWipePatcher
         {
             if (Safety.Off != null || Settings.Busy) return;
             foreach (var method in All.SelectMany(d => d.Methods).Where(m => m != null).Distinct())
-                foreach (var kind in PatchesOn(method).GroupBy(p => p.kind, p => p.patch))
+                foreach (var kind in PatchesOn(method).Where(p => !p.patch.owner.StartsWith(Plugin.Guid)).GroupBy(p => p.kind, p => p.patch))
                     PatchOrder.Remember(method, kind.Key.ToString(), kind);
             bool guest = Settings.InLobby && !Settings.IsHost;
             bool on = Settings.Enabled.Value && (!guest || FromHost != null);
@@ -160,6 +160,7 @@ namespace FiringTeamWipePatcher
                     foreach (var d in mods.Where(d => d.Owner != chosen)) TakeOut(d);
             }
             Connections.Apply(on && !guest);
+            Splitting.Apply(on && !guest);
         }
 
         static void TakeOut(Decider d)

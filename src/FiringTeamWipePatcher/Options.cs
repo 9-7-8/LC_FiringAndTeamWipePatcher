@@ -49,6 +49,7 @@ namespace FiringTeamWipePatcher
             wrongPins.Clear();
             FromHost = null;
             Deciders.FromHost = null;
+            Splitting.FromHost = null;
             LastAnswer = "";
         }
 
@@ -63,6 +64,8 @@ namespace FiringTeamWipePatcher
         {
             public When When;
             public Planner Planner;
+            /// <summary>What's chosen separately (line, choice).</summary>
+            public Dictionary<string, string> Separate;
             /// <summary>Which mod decides now. Null if we can't tell.</summary>
             public Decider Deciding;
             /// <summary>Why nothing can be picked, or empty if it can.</summary>
@@ -73,18 +76,21 @@ namespace FiringTeamWipePatcher
         {
             var on = Deciders.On(when);
             // once a patch has failed to switch, Harmony's list might be wrong
-            bool known = on.Count <= 1 && on.All(Connections.Working) && !Deciders.All.Any(d => d.When == when && Deciders.Failed.Any(f => f.owner == d.Owner));
+            var separate = Splitting.Chosen(when);
+            bool known = on.Count <= 1 && on.All(Connections.Working) && (separate.Count == 0 || Splitting.IsOn) && !Deciders.All.Any(d => d.When == when && Deciders.Failed.Any(f => f.owner == d.Owner));
             // an unsupported mod is never switched off, so it would still affect every choice
             var inTheWay = Deciders.All.Where(d => d.When == when && Deciders.Installed(d) && !Deciders.Supported(d)).Select(d => d.Name).ToList();
             return new Event
             {
                 When = when,
+                Separate = separate,
                 Deciding = !known ? null : on.FirstOrDefault() ?? Deciders.NormalGame,
                 Off = !Settings.Enabled.Value ? "this mod is off in its config" : inTheWay.Count > 0 ? "not ready with " + string.Join(" and ", inTheWay) : "",
                 Planner = new Planner(OtherMods.Roster, Deciders.InRoster(when), Deciders.Leaders(when).Select(d => d.Mod), on.FirstOrDefault()?.Mod, known ? null : Unsure,
                     (mod, at) => OtherMods.Setting(mod, at)?.Entry.GetSerializedValue(),
                     (mod, at, value) => OtherMods.Setting(mod, at) is Found f ? OtherMods.Tidy(f.Entry, value) : null,
-                    e => Deciders.Ready(e.Status), Connections.Works, Deciders.NormalReady(when)),
+                    e => Deciders.Ready(e.Status), Connections.Works, Deciders.NormalReady(when),
+                    separate, (entry, mod) => Splitting.CanWork && (SelfTest.Untested || entry.Split.Tested.Contains(mod ?? Deciders.NormalGame.Owner))),
             };
         }
 
@@ -146,7 +152,9 @@ namespace FiringTeamWipePatcher
                     Off = plan != null ? "" : now.Off != "" ? now.Off : "not ready yet",
                 });
             }
-            shown.Note = (now.Deciding != null ? $"Decided by: {now.Deciding.Name}."
+            string by = now.Deciding?.Name;
+            if (now.Deciding != null && now.Separate.ContainsKey(line.Id)) by = (outcome.Choice.NormalGame ? Deciders.NormalGame.Name : "KeepFurniture (PixL)") + ", separately from the rest";
+            shown.Note = (now.Deciding != null ? $"Decided by: {by}."
                 : "More than one mod might be deciding this, or one might not be working. If there's a warning on the first page, it says more.") + warning;
             lines.Add(new Line { Shown = shown, Change = pick => Use(now.When, line.Id, pick.Id) });
             if (outcome.Entry == null) return;
@@ -283,7 +291,7 @@ namespace FiringTeamWipePatcher
             if (plan == null) return "That can't be picked any more. Look again.";
             var decider = plan.Mod == null ? Deciders.NormalGame : Deciders.All.First(d => d.When == when && d.Mod == plan.Mod);
 
-            string problem = null, decidedBefore = Settings.InCharge(when).Value;
+            string problem = null, decidedBefore = Settings.InCharge(when).Value, separateBefore = Settings.Separately.Value;
             var changed = new List<(Found found, string value)>();
             foreach (var s in plan.Set)
             {
@@ -295,11 +303,11 @@ namespace FiringTeamWipePatcher
             }
             if (problem == null)
             {
-                Decide(when, decider.Owner);
+                Decide(when, decider.Owner, Splitting.Write(plan.Split));
                 // check what really happened, not just the settings. Nothing else can have changed, except what was agreed to
                 var now = Look(when);
                 var others = now.Planner.Lines.Where(l => l != line && now.Planner.Now[l].Text != before.Planner.Now[l].Text).Select(l => $"{l.Label}: {now.Planner.Now[l].Text}");
-                if (now.Deciding == decider && now.Planner.Now[line].Choice == choice && new HashSet<string>(others).SetEquals(plan.Changes))
+                if (now.Deciding == decider && Splitting.Write(now.Separate) == Splitting.Write(plan.Split) && now.Planner.Now[line].Choice == choice && new HashSet<string>(others).SetEquals(plan.Changes))
                     return $"{line.Label}: {now.Planner.Now[line].Text}.";
                 problem = $"{now.Deciding?.Name ?? "more than one mod, or one that isn't working,"} is deciding, and the result is \"{now.Planner.Now[line].Text}\"";
             }
@@ -308,16 +316,18 @@ namespace FiringTeamWipePatcher
             changed.Reverse();
             bool back = true;
             foreach (var (found, value) in changed) back &= OtherMods.Set(found, value) == null;
-            Decide(when, decidedBefore);
+            Decide(when, decidedBefore, separateBefore);
             var after = Look(when);
             back &= after.Deciding == before.Deciding && before.Planner.Lines.All(l => after.Planner.Now[l].Text == before.Planner.Now[l].Text);
             return back ? "That didn't work, so it was put back how it was. See the log."
                 : "That didn't work, and it couldn't all be put back, so mods might conflict. See the log, and restart the game.";
         }
 
-        static void Decide(When when, string owner)
+        static void Decide(When when, string owner, string separately)
         {
-            Settings.InCharge(when).Value = owner; // this also switches the patches, unless it was already that
+            // these also switch the patches, unless they were already that
+            if (when == When.Fired) Settings.Separately.Value = separately;
+            Settings.InCharge(when).Value = owner;
             Deciders.Apply();
         }
 

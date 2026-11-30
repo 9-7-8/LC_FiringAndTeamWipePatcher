@@ -21,7 +21,7 @@ STATUS = {'tested', 'seen', 'read', 'failed', 'blocked'}
 # anything else is a typo, and the mod would ignore it without saying so
 ALLOWED = {
     'line': {'id', 'when', 'label', 'kind', 'choices', 'by'}, 'choice': {'id', 'text', 'by', 'normal_game'},
-    'entry': {'mod', 'status', 'text', 'value', 'unit', 'start', 'set', 'settings', 'and', 'also', 'fix', 'why'},
+    'entry': {'mod', 'status', 'text', 'value', 'unit', 'start', 'set', 'settings', 'and', 'also', 'fix', 'split', 'why'},
     'setting': {'at', 'unit', 'label', 'note', 'live', 'rebuild'}, 'and': {'at', 'is', 'not', 'unit', 'text'}}
 problems, notes, counts = [], [], {'config': 0, 'code': 0}
 
@@ -168,6 +168,26 @@ for x in sorted(in_roster - in_code):
     problems.append(f"the roster has a fix that isn't in Connections.cs: {x}")
 for x in sorted(in_code - in_roster):
     problems.append(f"Connections.cs has a fix that isn't in the roster: {x}")
+
+# what can be chosen separately has to match Splitting.cs
+with open(os.path.join(ROOT, 'src', 'FiringTeamWipePatcher', 'Splitting.cs'), encoding='utf8') as f:
+    splitting = f.read()
+owner = re.search(r'const string Owner = "([^"]+)", Version = "([^"]+)"', splitting)
+in_code = {(x, owner[1], owner[2]) for x in re.findall(r'(?:Scrap|Gear) = "(fired\.\w+)"', splitting)} if owner else set()
+if len(in_code) != 2:
+    problems.append('found the wrong number of lines in Splitting.cs: the code has changed, so this check needs updating')
+in_roster = set()
+for line in lines:
+    for choice, e in entries(line):
+        if 'split' in e:
+            m = mods[e['mod']]
+            in_roster.add((line['id'], m.get('harmony', m['plugin']), e['split'].get('version')))
+            if {c['id'] for c in line['choices']} != {'kept', 'lost'} or choice['id'] != 'kept':
+                problems.append(f"{line['id']}: Splitting.cs only knows 'kept' and 'lost'")
+            for t in set(e['split'].get('tested', [])) - {'normal game'} - {d for w, d in deciders if w == 'Fired'}:
+                problems.append(f"{line['id']}: {t} can't decide this event")
+for x in sorted(in_roster ^ in_code):
+    problems.append(f'what can be chosen separately is different in the roster and Splitting.cs: {x}')
 
 # ---------------- 2. names and pages
 with open(listing, encoding='utf8') as f:

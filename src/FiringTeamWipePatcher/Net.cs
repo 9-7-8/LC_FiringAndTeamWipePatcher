@@ -14,7 +14,7 @@ namespace FiringTeamWipePatcher
     internal static class Net
     {
         const string Prefix = "FiringTeamWipePatcher.", MChoices = Prefix + "Choices", MOptions = Prefix + "Options",
-            MHello = Prefix + "Hello", MAsk = Prefix + "Ask", MAnswer = Prefix + "Answer";
+            MHello = Prefix + "Hello", MAsk = Prefix + "Ask", MAnswer = Prefix + "Answer", MMove = Prefix + "Move";
 
         static CustomMessagingManager Messages => NetworkManager.Singleton?.CustomMessagingManager;
 
@@ -22,6 +22,7 @@ namespace FiringTeamWipePatcher
         {
             if (Messages == null) return;
             FromHost<Dictionary<When, string>>(MChoices, c => { Deciders.FromHost = c; Deciders.Apply(); });
+            FromHost<bool[]>(MMove, m => Splitting.FromHost = m.Length == 2 ? m : null);
             FromHost<List<Shown>>(MOptions, o => Options.FromHost = o);
             FromHost<string>(MAnswer, a => Options.LastAnswer = a);
             FromGuest<int>(MHello, (sender, _) => SendTo(sender));
@@ -63,6 +64,7 @@ namespace FiringTeamWipePatcher
         {
             if (Safety.Off != null) return;
             Write(MChoices, Choices, player);
+            Write(MMove, Splitting.ToMove ?? new bool[0], player); // null would be ignored
             Write(MOptions, Options.ForMenu(), player);
         }
 
