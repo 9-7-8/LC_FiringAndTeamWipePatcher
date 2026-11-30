@@ -107,6 +107,9 @@ namespace FiringTeamWipePatcher
         internal static void Apply()
         {
             if (Safety.Off != null || Settings.Busy) return;
+            foreach (var method in All.SelectMany(d => d.Methods).Where(m => m != null).Distinct())
+                foreach (var kind in PatchesOn(method).GroupBy(p => p.kind, p => p.patch))
+                    PatchOrder.Remember(method, kind.Key.ToString(), kind);
             bool guest = Settings.InLobby && !Settings.IsHost;
             bool on = Settings.Enabled.Value && (!guest || FromHost != null);
             foreach (When when in Enum.GetValues(typeof(When)))
@@ -146,8 +149,8 @@ namespace FiringTeamWipePatcher
         {
             foreach (var r in removed.Where(r => r.Patch.owner == d.Owner).ToList())
             {
-                // the same order and priority as before
-                var patch = new HarmonyMethod(r.Patch.PatchMethod) { priority = r.Patch.priority, before = r.Patch.before, after = r.Patch.after };
+                // Harmony would put it after every other patch with the same priority, which can break both mods
+                var patch = PatchOrder.PutBack(r.Method, r.Kind.ToString(), r.Patch);
                 try
                 {
                     new Harmony(d.Owner).Patch(r.Method,

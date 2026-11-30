@@ -12,3 +12,5 @@ src/**/obj/
 release/*.zip
 release/wiki/
 drafts/
+tools/order_test/bin/
+tools/order_test/obj/

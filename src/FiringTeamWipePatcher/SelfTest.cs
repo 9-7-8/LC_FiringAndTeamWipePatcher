@@ -15,7 +15,8 @@ namespace FiringTeamWipePatcher
     /// after team deaths and being fired, and quits. During a test, mods that haven't passed yet can also be put in charge.
     /// --ftwp-alone: with no other firing or team death mods, the results have to match the normal game.
     /// --ftwp-control: our patches are off, so it shows what the other mods do by themselves.
-    /// Otherwise, it puts each installed mod in charge, one at a time, in one lobby.</summary>
+    /// Otherwise, it puts each installed mod in charge, one at a time, in one lobby.
+    /// --ftwp-transpilers: the same, but only the two mods whose transpilers look for code that another mod might change.</summary>
     internal static class SelfTest
     {
         const string SaveName = "FiringTeamWipeSelfTest", ScrapName = "Metal sheet", GearName = "Shovel";
@@ -23,7 +24,7 @@ namespace FiringTeamWipePatcher
         static bool HasFlag(string flag) => Environment.GetCommandLineArgs().Contains(flag);
         internal static readonly bool Wanted = HasFlag("--ftwp-selftest");
         internal static readonly bool Control = Wanted && HasFlag("--ftwp-control");
-        static readonly bool Alone = Wanted && HasFlag("--ftwp-alone");
+        static readonly bool Alone = Wanted && HasFlag("--ftwp-alone"), Transpilers = Wanted && HasFlag("--ftwp-transpilers");
 
         static readonly List<string> results = new List<string>(), errors = new List<string>();
         static int passed, failed;
@@ -299,7 +300,15 @@ namespace FiringTeamWipePatcher
             Check("there's no backup folder, because no settings have changed", () => Directory.Exists(BackupsFolder) ? "there is one" : null);
             foreach (var f in OtherMods.Find()) Note($"found: {f.Mod.Metadata.Name}: {f.Entry.Definition.Key} = {f.Entry.GetSerializedValue()}");
 
-            foreach (var d in Deciders.For(When.EveryoneDied).ToList())
+            var died = Deciders.For(When.EveryoneDied).ToList();
+            if (Transpilers)
+            {
+                bool insurance = BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("com.github.WhiteSpike.ScrapInsurance");
+                Check("Scrap Insurance isn't installed", () => insurance ? "it is, so this doesn't test anything" : null);
+                died = died.Where(d => d.Owner == "LCNoPropsLost" || d.Owner == "butterystancakes.lethalcompany.safesoloscrap").ToList();
+                Check("both mods are here to test", () => died.Count == 2 ? null : string.Join(", ", died.Select(d => d.Name)));
+            }
+            foreach (var d in died)
             {
                 PutInCharge(d);
                 if (d.Owner == "LethalCompany.MrHydralisk.SaveOurLoot")
@@ -339,7 +348,7 @@ namespace FiringTeamWipePatcher
             int tv = Find("Television"), suit = Find("Hazard suit");
             Check("find the television and the hazard suit", () => tv >= 0 && suit >= 0 ? null : $"{tv}, {suit}");
             if (tv < 0 || suit < 0) yield break;
-            foreach (var d in Deciders.For(When.Fired).ToList())
+            foreach (var d in Transpilers ? new List<Decider>() : Deciders.For(When.Fired).ToList())
             {
                 PutInCharge(d);
                 yield return Buy(tv);
@@ -364,6 +373,7 @@ namespace FiringTeamWipePatcher
             Settings.Enabled.Value = false;
             Check("turning it off puts every patch back", () => Deciders.SwitchedOff.Any() ? "some are still off"
                 : Deciders.All.Where(Deciders.Supported).FirstOrDefault(d => !PatchesOn(d))?.Name);
+            Check("and they're all in their original order", PatchOrder.Difference);
             Settings.Enabled.Value = true;
             foreach (When when in Enum.GetValues(typeof(When)))
                 Check($"{when}: turning it on again leaves only the mod in charge on", () => OnlyThisIsOn(Deciders.InCharge(when)));

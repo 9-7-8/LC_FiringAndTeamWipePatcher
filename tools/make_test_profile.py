@@ -1,7 +1,7 @@
-"""Makes a test profile: FTWP-All, with the reviewed conflicting mods that can run together, or FTWP-Alone, with only what this mod needs. It never changes another profile, and it
+"""Makes a test profile: FTWP-All, with the reviewed conflicting mods that can run together, FTWP-NoInsurance, the same without Scrap Insurance, or FTWP-Alone, with only what this mod needs. It never changes another profile, and it
 won't replace a profile that's already there. Nothing is run.
 
-    python -I make_test_profile.py <Thunderstore list .json> <folder of reviewed DLLs> <source profile> <core profile> all|alone
+    python -I make_test_profile.py <Thunderstore list .json> <folder of reviewed DLLs> <source profile> <core profile> all|alone|noinsurance
 
 Mods come from the source profile if it has them (it's only read from). The rest are downloaded, and each of their DLLs has
 to match the reviewed one exactly. BepInEx itself comes from the core profile."""
@@ -18,10 +18,10 @@ import zipfile
 sys.stdout.reconfigure(encoding='utf8')
 listing, reviewed, source, core = sys.argv[1:5]
 kind = sys.argv[5]
-if kind not in ('all', 'alone'):
-    sys.exit('use all or alone')
+if kind not in ('all', 'alone', 'noinsurance'):
+    sys.exit('use all, alone or noinsurance')
 profiles = os.path.join(os.environ['APPDATA'], 'Thunderstore Mod Manager', 'DataFolder', 'LethalCompany', 'profiles')
-target = os.path.join(profiles, 'FTWP-All' if kind == 'all' else 'FTWP-Alone')
+target = os.path.join(profiles, {'all': 'FTWP-All', 'alone': 'FTWP-Alone', 'noinsurance': 'FTWP-NoInsurance'}[kind])
 if os.path.exists(target):
     sys.exit('the profile already exists, so nothing was changed: ' + os.path.basename(target))
 src, out = os.path.join(profiles, source, 'BepInEx'), os.path.join(target, 'BepInEx')
@@ -33,6 +33,8 @@ LEFT_OUT = {
     'TheBeeTeam-PersistentPurchases',  # it breaks a method KeepUnlocks needs, so it's tested by itself
 }
 OURS = {'9_7_8-CompanyRnD'}
+if kind == 'noinsurance':
+    LEFT_OUT.add('WhiteSpike-Scrap_Insurance')
 todo = ['WhiteSpike-Interactive_Terminal_API'] if kind == 'alone' else [n for n in os.listdir(reviewed) if n not in LEFT_OUT] + [
     'malco-Lategame_Upgrades', 'ShaosilGaming-GeneralImprovements', 'ScienceBird-ScienceBird_Tweaks', 'Zigzag-SelfSortingStorage',
     'ButteryStancakes-ButteryFixes', 'WhiteSpike-Interactive_Terminal_API', *OURS]
@@ -107,4 +109,4 @@ for name in sorted(needed):
     copied += 1
     print(name, '| copied from', source)
 dlls = sum(n.lower().endswith('.dll') for _, _, names in os.walk(os.path.join(out, 'plugins')) for n in names)
-print(f'made {os.path.basename(target)}: {len(needed)} mods ({copied} copied), {dlls} plugin DLLs. Left out on purpose: {", ".join(sorted(LEFT_OUT)) if kind == "all" else "every other mod"}')
+print(f'made {os.path.basename(target)}: {len(needed)} mods ({copied} copied), {dlls} plugin DLLs. Left out on purpose: {", ".join(sorted(LEFT_OUT)) if kind != "alone" else "every other mod"}')
