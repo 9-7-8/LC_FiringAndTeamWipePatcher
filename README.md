@@ -1,19 +1,27 @@
 # Severance Package
 
-A Lethal Company mod that gets **other mods to work together** when **everyone dies** or **you're fired**. You control what's
-kept and lost in one place, at the ship's terminal.
+**A patch for modpacks, not a stand-alone mod.** Lethal Company has lots of mods that change what's kept or lost when
+**everyone dies** or **you're fired**, and they often conflict. Severance Package patches several of these mods so they work
+together, and puts their settings in one place: the ship's terminal.
+
+**It's meant to do nothing on its own.** You need to install it alongside other mods that change what happens when everyone
+dies or you're fired. They do the work, and Severance Package keeps them from getting in each other's way.
 
 > **This isn't released or ready to use.** Testing has only just started, and some of this may not work yet. It could delete
 > items or furniture from a save. It also changes other mods' settings (see below).
+>
+> **The current code doesn't match this plan yet.** It still has its own rules for what's kept and lost, and uses them even
+> without any other mods. By default, they keep everything.
 
 ## It doesn't replace other mods
-Severance Package has its own basic rules, but it doesn't copy what other mods do. **If you want what another mod does, you
-still need that mod.** For example, to protect what's in the ship's cupboard, use
+**If you want what another mod does, you still need that mod.** For example, to protect what's in the ship's cupboard, use
 [CupboardWipeProtection](https://thunderstore.io/c/lethal-company/p/TheWilczur/CupboardWipeProtection/) (not supported yet).
-The plan is for you to choose which mod decides what happens each time, so that its rules are used and the others don't get in
-the way. **That part isn't built yet.** For now, Severance Package decides.
+The plan is for you to choose which of your installed mods decides what happens when everyone dies, and which decides when
+you're fired. The chosen mod's rules are used, and the others don't get in the way. **That part isn't built yet.**
 
-## What it's being built to do
+## What the current code is meant to do
+This is being changed to match the plan above, so some of it may be removed.
+
 - **Set the chance of losing things**, from 0% to 100%, with separate chances for team deaths and being fired. Each piece
   of scrap, gear, decor, ship upgrade and suit gets its own roll. By default, you keep them all.
 - **Always keep or always lose** the items you list.
