@@ -11,3 +11,4 @@ src/**/obj/
 **/__pycache__/
 release/*.zip
 release/wiki/
+drafts/

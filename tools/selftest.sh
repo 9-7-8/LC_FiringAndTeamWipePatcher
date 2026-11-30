@@ -30,6 +30,8 @@ rm -f "$RESULTS" "$BASE/BepInEx/LogOutput.log"
 
 FLAGS="--severance-selftest"; [ "$1" = "control" ] && FLAGS="$FLAGS --severance-control"
 echo "Starting Lethal Company ($PROFILE, $1)..."
+# from outside this folder: Steam can stay open, and Windows can't rename the folder it was started from
+cd / || exit 2
 "$STEAM" -applaunch 1966720 --doorstop-enabled true --doorstop-target-assembly "$(cygpath -w "$BASE/BepInEx/core/BepInEx.Preloader.dll")" $FLAGS >/dev/null 2>&1 </dev/null &
 
 i=0; while [ $i -lt 90 ] && ! running; do sleep 2; i=$((i+1)); done
