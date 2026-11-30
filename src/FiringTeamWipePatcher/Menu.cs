@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using InteractiveTerminalAPI.UI;
 using InteractiveTerminalAPI.UI.Application;
@@ -9,19 +8,27 @@ using InteractiveTerminalAPI.UI.Screen;
 
 namespace FiringTeamWipePatcher
 {
-    /// <summary>The "firing" command at the ship's terminal.</summary>
+    /// <summary>The "firing" command at the ship's terminal. It shows what the host sent, and asks the host to change things.</summary>
     internal class Menu : InteractiveTerminalApplication<CursorElement>
     {
-        const int PerPage = 9;
+        internal const string Command = "firing";
+        const int PerPage = 8;
         string pin = "";
 
-        internal static void Register() => InteractiveTerminalManager.RegisterApplication<Menu>("firing", false);
+        internal static void Register() => InteractiveTerminalManager.RegisterApplication<Menu>(Command, false);
 
         public override void Initialization()
         {
             Options.LastAnswer = "";
-            Main(0);
+            Main();
         }
+
+        // for the self-test: the page as the terminal would draw it, and its lines
+        internal string Text => GetApplicationText();
+        internal List<string> Names => currentCursorMenu.elements.Select(e => e.Name).ToList();
+        internal void Pick(int line) => currentCursorMenu.elements[line].ExecuteAction();
+        internal bool IsChange(int line) => changes.Contains(currentCursorMenu.elements[line]);
+        readonly HashSet<CursorElement> changes = new HashSet<CursorElement>();
 
         static CursorElement Line(string name, Action action) => CursorElement.Create(name, "", action);
 
@@ -42,55 +49,79 @@ namespace FiringTeamWipePatcher
             return lines;
         }
 
-        void Main(int page)
+        /// <summary>The self-test uses a saved copy, because building the menu takes a moment.</summary>
+        internal static Func<List<Shown>> Source = Options.ForMenu;
+
+        void Main()
         {
             var leave = Line("Leave", () => UnityEngine.Object.Destroy(InteractiveTerminalManager.Instance.gameObject));
-            var options = Safety.Off != null ? null : Options.ForMenu();
+            var options = Safety.Off != null ? null : Source();
             if (options == null || options.Count == 0)
             {
                 Show(Plugin.Name, Safety.Off ?? (options == null ? "The host doesn't have this mod." : "There's nothing to change. This mod needs other mods that change what happens when everyone dies or you're fired."),
                     new List<CursorElement> { leave });
                 return;
             }
-            var lines = Page(options.Select(o => o.Section).Distinct().Select(s => Line(s, () => Section(s, 0))).ToList(), page, Main);
+            var lines = new[] { Options.Wiped, Options.Fired, Options.More }.Where(s => options.Any(o => o.Section == s)).Select(s => Line(s, () => Section(s, 0))).ToList();
             lines.Add(Line("Enter the PIN", () => { pin = ""; EnterPin(); }));
             lines.Add(leave);
             string warnings = Settings.IsHost ? string.Join("\n", Support.Warnings.Select(w => "! " + w)) : "";
-            Show(Plugin.Name, (warnings == "" ? "" : warnings + "\n\n") + "Pick which mod is in charge, or change another mod's settings.", lines);
+            Show(Plugin.Name, (warnings == "" ? "" : warnings + "\n\n") + "Choose what happens. Changes are made in this lobby.", lines);
         }
-
-        static List<Shown> In(string section) => (Options.ForMenu() ?? new List<Shown>()).Where(o => o.Section == section).ToList();
 
         void Section(string section, int page)
         {
-            var all = In(section).Select(o => Line($"{o.Label}: {o.Value}", () => Choose(section, o.Id, page))).ToList();
+            var all = (Source() ?? new List<Shown>()).Where(o => o.Section == section && o.Parent == "").Select(o => Line($"{o.Label}: {o.Value}", () => Open(o.Id, 0))).ToList();
             var lines = Page(all, page, p => Section(section, p));
-            lines.Add(Line("Back", () => Main(0)));
-            Show(section, "Pick one to see more or change it.", lines);
+            lines.Add(Line("Back", Main));
+            Show(section, "Pick a line to change it or see more.", lines);
         }
 
-        void Choose(string section, string id, int page)
+        /// <summary>One line's choices, and any lines inside it.</summary>
+        void Open(string id, int page)
         {
-            var option = In(section).FirstOrDefault(o => o.Id == id);
-            if (option == null) { Section(section, page); return; }
-            var lines = option.Choices.Select(c => Line(c == option.Value ? c + "  (now)" : c, () => Change(option, c, page))).ToList();
-            if (double.TryParse(option.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double now))
-                lines.AddRange(option.Steps.Select(s => Line((s > 0 ? "+" : "") + s.ToString(CultureInfo.InvariantCulture),
-                    () => Change(option, (now + s).ToString("R", CultureInfo.InvariantCulture), page))));
-            bool canChange = lines.Count > 0;
-            lines.Add(Line("Back", () => Section(section, page)));
-            string fixedText = !canChange && section != Options.InCharge ? "\n\nThis can only be changed in its config file." : "";
-            Show(section, $"{option.Label}: {option.Value}\n\n{option.Note}{fixedText}", lines);
+            var options = Source() ?? new List<Shown>();
+            var option = options.FirstOrDefault(o => o.Id == id);
+            if (option == null) { Main(); return; } // it's gone
+            var all = option.Picks.Select(p => Choice(option, p)).ToList();
+            all.AddRange(options.Where(o => o.Parent == id).Select(o => Line($"{(option.Picks.Count > 0 ? "Change: " : "")}{o.Label}: {o.Value}", () => Open(o.Id, 0))));
+            var lines = Page(all, page, p => Open(id, p));
+            lines.Add(Line("Back", () => Back(option)));
+            Show(option.Label, ((all.Count > 0 ? "Now: " : "") + option.Value + "\n\n" + option.Note
+                + (option.Picks.Any(p => p.Off == "" && p.Changes.Count > 0) ? "\n* = also changes other things. You'll be asked first." : "")).Trim(), lines);
         }
 
-        void Change(Shown option, string value, int page)
+        void Back(Shown from)
+        {
+            if (from.Parent != "") Open(from.Parent, 0);
+            else Section(from.Section, 0);
+        }
+
+        CursorElement Choice(Shown option, Pick pick)
+        {
+            if (pick.Off != "" && !pick.Now) return CursorElement.Create($"{pick.Text} ({pick.Off})", "", () => { }, _ => false);
+            string text = pick.Text + (pick.Now ? "  (now)" : pick.Changes.Count > 0 ? " *" : "");
+            if (pick.Off != "") return Line(text, () => { });
+            if (pick.Changes.Count > 0) return Line(text, () => Confirm(option, pick));
+            var line = Line(text, () => Change(option, pick));
+            changes.Add(line);
+            return line;
+        }
+
+        void Confirm(Shown option, Pick pick) => Show(option.Label, $"{pick.Text}\n\nThis would also change:\n" + string.Join("\n", pick.Changes.Select(c => "- " + c)), new List<CursorElement>
+        {
+            Line("Don't change anything", () => Open(option.Id, 0)), // first, so it can't be agreed to by accident
+            Line("Change them all", () => Change(option, pick)),
+        });
+
+        void Change(Shown option, Pick pick)
         {
             Options.LastAnswer = "Asking the host...";
-            Net.SendAsk(new Ask { Id = option.Id, Value = value, Pin = pin });
-            Show(Plugin.Name, new Answer(), new List<CursorElement>
+            Net.SendAsk(new Ask { Id = option.Id, Value = pick.Id, Pin = pin, Agreed = pick.Changes });
+            Show(option.Label, new Answer(), new List<CursorElement>
             {
-                Line("Change it again", () => Choose(option.Section, option.Id, page)),
-                Line("Back", () => Section(option.Section, page)),
+                Line("Change it again", () => Open(option.Id, 0)),
+                Line("Back", () => Back(option)),
             });
         }
 
@@ -100,7 +131,7 @@ namespace FiringTeamWipePatcher
         void EnterPin()
         {
             var lines = Enumerable.Range(0, 10).Select(n => Line(n.ToString(), () => { if (pin.Length < 12) pin += n; EnterPin(); })).ToList();
-            lines.Add(Line("Done", () => Main(0)));
+            lines.Add(Line("Done", Main));
             lines.Add(Line("Clear", () => { pin = ""; EnterPin(); }));
             Show("Enter the PIN", "PIN: " + new string('*', pin.Length) + "\nIt's checked when you change something.", lines);
         }

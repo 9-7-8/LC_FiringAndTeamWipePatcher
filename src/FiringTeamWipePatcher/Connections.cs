@@ -34,6 +34,14 @@ namespace FiringTeamWipePatcher
 
         static string VersionOf(Patch patch) => OtherMods.PluginOf(patch)?.Metadata.Version.ToString();
 
+        /// <summary>False if another installed mod breaks this one, and we don't know how to connect these versions.</summary>
+        internal static bool CanWork(Decider d) => All.Where(link => link.Owner == d.Owner && TranspilersOf(link.Before, link.Method).Count > 0)
+            .All(link => Deciders.PluginOf(d)?.Metadata.Version.ToString() == link.Version && TranspilersOf(link.Before, link.Method).All(p => VersionOf(p) == link.BeforeVersion));
+
+        /// <summary>Whether every connection this mod needs is being used now.</summary>
+        internal static bool Working(Decider d) => All.Where(link => link.Owner == d.Owner && TranspilersOf(link.Before, link.Method).Count > 0)
+            .All(link => RunsFirst(link.Owner, link.Before));
+
         /// <summary>Uses each connection that's needed, and undoes the others. It's fine to call this more than once. Call it
         /// after patches have been switched, because a patch that's put back doesn't keep its connection.</summary>
         internal static void Apply(bool on)
@@ -45,7 +53,7 @@ namespace FiringTeamWipePatcher
                 foreach (var patch in TranspilersOf(link.Owner, link.Method))
                 {
                     bool needed = on && others.Count > 0 && Deciders.Supported(decider);
-                    if (needed && (VersionOf(patch) != link.Version || others.Any(o => VersionOf(o) != link.BeforeVersion)))
+                    if (needed && !CanWork(decider))
                     {
                         Support.Warn($"{decider.Name} {VersionOf(patch)} with Scrap Insurance {VersionOf(others[0])} isn't supported, so {decider.Name} might not work. We only know how to connect {link.Version} and {link.BeforeVersion}.");
                         needed = false;
@@ -73,7 +81,7 @@ namespace FiringTeamWipePatcher
             }
         }
 
-        /// <summary>For the self-test: true if this mod's transpilers run before the other mod's, in the order Harmony really uses.</summary>
+        /// <summary>True if this mod's transpilers run before the other mod's, in the order Harmony really uses.</summary>
         internal static bool RunsFirst(string owner, string before)
         {
             var info = Harmony.GetPatchInfo(Deciders.EndOfRound);

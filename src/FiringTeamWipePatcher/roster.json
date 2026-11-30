@@ -1,14 +1,18 @@
 {
   "about": [
     "Everything we know of that can happen when everyone dies or the crew is fired, and which mods affect it.",
-    "The terminal will use this to decide which lines to show: a line is shown if at least one installed mod is listed under it. The mod doesn't read this file yet.",
+    "This is built into the mod. The terminal uses it to decide which lines to show: a line is shown if at least one installed mod is listed under it.",
     "Run tools/check_roster.py after every change. It checks every ID and setting name against the mods' own config files or code.",
     "kind: 'choice' = pick one result, and mods that give the same result share a choice. 'extras' = each mod's setting works by itself.",
-    "status: 'seen' = we saw this result in a game test. 'read' = we've read the code for it, but not seen it. 'failed' = it didn't work in at least one game test. 'blocked' = it can't be used, and 'why' says why.",
-    "None of these statuses means it's supported. That needs its own game test, with the other mods and choices it's used with.",
+    "status: 'seen' = we saw this result in a game test. 'read' = we've read the code for it, but not seen it. 'tested' = someone could pick it at the terminal in a game test, and the right things were left. Only tested ones can be picked. 'failed' = it didn't work in at least one game test. 'blocked' = it can't be used, and 'why' says why.",
+    "A mod's patches are only ever switched if at least one of its choices is tested. normal_game (below) = whether switching off every supported mod for that event is tested.",
     "fix = with that other mod installed, this one only works with our fix for these exact plugin versions (Connections.cs). With any other version, don't offer it.",
-    "{value} in a choice's text is replaced by the mod's real setting, so the text is never out of date. set = the settings that choice needs. settings = the ones people can change."
+    "{value} in a choice's text is replaced by the mod's real setting, so the text is never out of date. set = the settings that choice needs. settings = the ones people can change. unit = 'fraction' if 1 means 100%, or 'percent'. start = the amount to start from if the current one would give a different choice.",
+    "and = more text if another setting changes the result ('is' or 'not' says when). text = what to show for this mod instead of the choice's text.",
+    "Two mods can only share a choice if their results are the same. A choice with fewer 'set' values is used for a mod's current settings only if none with more fits.",
+    "live = from reading its code, a change is used in the lobby. Without it, the menu says that isn't confirmed. rebuild = methods (Type|Method) to rebuild after a change. note = more for the menu to say."
   ],
+  "normal_game": { "wipe": "read", "fired": "read" },
   "mods": {
     "NoDeathDespawn": { "plugin": "com.github.raspberryprogramming.NoDeathDespawn", "page": "RaspberryProgramming/NoDeathDespawn" },
     "KeepScrap": { "plugin": "KeepScrap", "harmony": "KeepScrap", "page": "Dammsugare/KeepScrap" },
@@ -53,7 +57,8 @@
             { "mod": "DontLoseAllScrap", "status": "read" },
             { "mod": "ConfigurableWipe", "status": "read", "set": { "General|KeepScrap": "true" } },
             { "mod": "Enhancer", "status": "read", "set": { "mom.llama.enhancer|eScrapProtection": "SAVE_ALL" } },
-            { "mod": "SaveOurLoot", "status": "seen", "set": { "LootSaving|SaveAllChance": "0", "LootSaving|SaveEachChance": "1", "LootSaving|ValueSaveEnabled": "false" } }
+            { "mod": "SaveOurLoot", "status": "read", "set": { "LootSaving|SaveEachChance": "1", "LootSaving|ValueSaveEnabled": "false" }, "and": [ { "at": "HoardingBugInfestation|HoardingBugInfestationEnabled", "not": "false", "text": ". Its Bug Mafia can also steal items" } ],
+              "why": "Seen in run 6 with SaveAllChance at 0. It doesn't need to be 0, and changing it would also change what happens to gear." }
           ]
         },
         {
@@ -65,12 +70,13 @@
         {
           "id": "each", "text": "Each piece has a {value} chance of being saved",
           "by": [
-            { "mod": "SaveOurLoot", "status": "read", "value": "LootSaving|SaveEachChance", "set": { "LootSaving|ValueSaveEnabled": "false" },
-              "settings": [ { "at": "LootSaving|SaveEachChance", "label": "Chance for each piece" }, { "at": "LootSaving|SaveAllChance", "label": "Chance that all of it is saved" }, { "at": "LootSaving|ScrapLossMax", "label": "Most pieces that can be lost" } ],
-              "why": "0% and 100% were seen in run 6, with SaveAllChance at 0. If SaveAllChance is above 0, the text has to say so. Anything in between still needs a test." },
-            { "mod": "ConfigurableWipe", "status": "read", "value": "General|ScrapKeepChance", "set": { "General|KeepScrap": "false" },
-              "settings": [ { "at": "General|ScrapKeepChance", "label": "Chance for each piece" } ] },
-            { "mod": "PreventLoosingScrap", "status": "read", "why": "Its setting isn't in a BepInEx config file (it uses ConfigurableCompany), so our menu can't read or change it. Run 6 only showed that everything was lost, like the normal game." }
+            { "mod": "SaveOurLoot", "status": "read", "value": "LootSaving|SaveEachChance", "unit": "fraction", "start": "0.5", "set": { "LootSaving|ValueSaveEnabled": "false" },
+              "and": [ { "at": "LootSaving|ScrapLossMax", "not": "2147483647", "text": ", until {value} are lost" }, { "at": "LootSaving|SaveAllChance", "not": "0", "unit": "fraction", "text": ", and there's a {value} chance that everything is saved" }, { "at": "HoardingBugInfestation|HoardingBugInfestationEnabled", "not": "false", "text": ". Its Bug Mafia can also steal items" } ],
+              "settings": [ { "at": "LootSaving|SaveEachChance", "unit": "fraction", "label": "Chance for each piece" }, { "at": "LootSaving|SaveAllChance", "unit": "fraction", "label": "Chance that all of it is saved" }, { "at": "LootSaving|ScrapLossMax", "label": "Most pieces that can be lost" } ],
+              "why": "0% and 100% were seen in run 6, with SaveAllChance at 0. It checks ScrapLossMax after losing a piece, so 0 still loses one." },
+            { "mod": "ConfigurableWipe", "status": "read", "value": "General|ScrapKeepChance", "unit": "fraction", "start": "0.5", "set": { "General|KeepScrap": "false" },
+              "settings": [ { "at": "General|ScrapKeepChance", "unit": "fraction", "label": "Chance for each piece" } ] },
+            { "mod": "PreventLoosingScrap", "status": "read", "text": "Each piece has a chance of being saved, set in Configurable Company", "why": "Its setting isn't in a BepInEx config file (it uses ConfigurableCompany), so our menu can't read or change it. Run 6 only showed that everything was lost, like the normal game." }
           ]
         },
         {
@@ -78,31 +84,45 @@
           "by": [ { "mod": "Enhancer", "status": "read", "set": { "mom.llama.enhancer|eScrapProtection": "SAVE_COINFLIP" } } ]
         },
         {
-          "id": "valuesaved", "text": "Some is saved, up to a share of its total value",
+          "id": "valuesaved", "text": "The cheapest pieces are saved, worth less than {value} of the total",
           "by": [
-            { "mod": "SaveOurLoot", "status": "read", "set": { "LootSaving|SaveAllChance": "0", "LootSaving|ValueSaveEnabled": "true" },
-              "settings": [ { "at": "LootSaving|ValueSavePercent", "label": "Share of the total value to save" } ], "why": "Its code stops removing scrap once the value left is below this share, so it can save less. Check with a test before finishing the text." }
+            { "mod": "SaveOurLoot", "status": "read", "value": "LootSaving|ValueSavePercent", "unit": "fraction", "set": { "LootSaving|ValueSaveEnabled": "true" },
+              "and": [ { "at": "LootSaving|SaveAllChance", "not": "0", "unit": "fraction", "text": ", and there's a {value} chance that everything is saved" }, { "at": "HoardingBugInfestation|HoardingBugInfestationEnabled", "not": "false", "text": ". Its Bug Mafia can also steal items" } ],
+              "settings": [ { "at": "LootSaving|ValueSavePercent", "unit": "fraction", "label": "Share of the total value" }, { "at": "LootSaving|SaveAllChance", "unit": "fraction", "label": "Chance that all of it is saved" } ],
+              "why": "It removes the most valuable pieces first, until what's left is worth less than this share. It always removes at least one, and can save nothing." }
           ]
         },
         {
-          "id": "valuelost", "text": "Some is lost, based on its total value",
+          "id": "valuelost", "text": "About {value} of its value is lost",
           "by": [
-            { "mod": "ScrapLossBalancer", "status": "seen", "set": { "General|Enabled": "true" },
-              "settings": [ { "at": "General|Scrap Penalty (%)", "label": "Percent of value lost" }, { "at": "General|Calculation Type", "label": "For each player, or in total" } ],
-              "why": "Seen at its default. It always removes one piece if there's only one, even at 0%, so it can't be an 'all saved' choice." }
+            { "mod": "ScrapLossBalancer", "status": "read", "value": "General|Scrap Penalty (%)", "unit": "percent", "set": { "General|Enabled": "true", "General|Calculation Type": "TotalPercent" },
+              "settings": [ { "at": "General|Scrap Penalty (%)", "unit": "percent", "label": "Percent of value lost" } ],
+              "why": "It takes pieces until their value is at least this much. It always takes one piece if there's only one, even at 0%, so it can't be an 'all saved' choice." }
+          ]
+        },
+        {
+          "id": "valuelosteach", "text": "About {value} of its value is lost for each player",
+          "by": [
+            { "mod": "ScrapLossBalancer", "status": "seen", "value": "General|Scrap Penalty (%)", "unit": "percent", "set": { "General|Enabled": "true", "General|Calculation Type": "PerPlayer" },
+              "settings": [ { "at": "General|Scrap Penalty (%)", "unit": "percent", "label": "Percent of value lost" } ],
+              "why": "It takes pieces until their value is at least this much. It always takes one piece if there's only one, even at 0%, so it can't be an 'all saved' choice. Seen at its default, with one player." }
           ]
         },
         {
           "id": "old", "text": "Only scrap from earlier rounds is saved",
           "by": [
-            { "mod": "SafeSoloScrap", "status": "seen", "fix": { "with": "ScrapInsurance", "version": "2.1.1", "other": "1.0.2" }, "settings": [ { "at": "Gameplay|MaxPlayers", "label": "Most players it works with" } ],
+            { "mod": "SafeSoloScrap", "status": "seen", "fix": { "with": "ScrapInsurance", "version": "2.1.1", "other": "1.0.2" },
+              "and": [ { "at": "Gameplay|MaxPlayers", "text": ", in lobbies with up to {value} players" } ], "settings": [ { "at": "Gameplay|MaxPlayers", "label": "Most players it works with" } ],
               "why": "With Scrap Insurance, it saves nothing unless its patch runs first (runs 6 to 9). It only works in lobbies with up to MaxPlayers players." }
           ]
         },
         {
           "id": "none", "text": "All of it is lost, like the normal game",
           "by": [
-            { "mod": "SaveOurLoot", "status": "seen", "set": { "LootSaving|SaveAllChance": "0", "LootSaving|SaveEachChance": "0", "LootSaving|ValueSaveEnabled": "false" }, "why": "ScrapLossMax has to be at its default too, or it can limit what's lost." },
+            { "mod": "SaveOurLoot", "status": "read", "set": { "LootSaving|SaveAllChance": "0", "LootSaving|SaveEachChance": "0", "LootSaving|ValueSaveEnabled": "false", "LootSaving|ScrapLossMax": "2147483647" },
+              "and": [ { "at": "HoardingBugInfestation|HoardingBugInfestationEnabled", "not": "false", "text": ". Its Bug Mafia can also steal items" } ],
+              "why": "Seen in run 6. ScrapLossMax has to be at its default, or it can limit what's lost." },
+            { "mod": "ScrapLossBalancer", "status": "read", "set": { "General|Enabled": "false" } },
             { "mod": "Enhancer", "status": "read", "set": { "mom.llama.enhancer|eScrapProtection": "SAVE_NONE" } },
             { "mod": "ConfigurableWipe", "status": "read", "set": { "General|KeepScrap": "false", "General|ScrapKeepChance": "0" } }
           ],
@@ -124,23 +144,24 @@
         {
           "id": "all", "text": "All of it is kept, like the normal game", "normal_game": true,
           "by": [
-            { "mod": "SaveOurLoot", "status": "seen", "set": { "EquipmentLoss|EquipmentLossEnabled": "false" } },
+            { "mod": "SaveOurLoot", "status": "seen", "set": { "EquipmentLoss|EquipmentLossEnabled": "false" }, "and": [ { "at": "HoardingBugInfestation|HoardingBugInfestationEnabled", "not": "false", "text": ". Its Bug Mafia can also steal items" } ] },
             { "mod": "ConfigurableWipe", "status": "read", "set": { "General|KeepGear": "true" } }
           ]
         },
         {
           "id": "eachlost", "text": "Each piece has a {value} chance of being lost",
           "by": [
-            { "mod": "SaveOurLoot", "status": "read", "value": "EquipmentLoss|EquipmentLossChance", "set": { "EquipmentLoss|EquipmentLossEnabled": "true" },
-              "settings": [ { "at": "EquipmentLoss|EquipmentLossChance", "label": "Chance of losing each piece" }, { "at": "EquipmentLoss|EquipmentLossMax", "label": "Most pieces that can be lost" } ],
-              "why": "If SaveAllChance saves everything, no gear is lost either, so the text has to say so when it's above 0." }
+            { "mod": "SaveOurLoot", "status": "read", "value": "EquipmentLoss|EquipmentLossChance", "unit": "fraction", "set": { "EquipmentLoss|EquipmentLossEnabled": "true" },
+              "settings": [ { "at": "EquipmentLoss|EquipmentLossChance", "unit": "fraction", "label": "Chance of losing each piece" }, { "at": "EquipmentLoss|EquipmentLossMax", "label": "Most pieces that can be lost" } ],
+              "and": [ { "at": "EquipmentLoss|EquipmentLossMax", "not": "2147483647", "text": ", up to {value}" }, { "at": "LootSaving|SaveAllChance", "not": "0", "unit": "fraction", "text": ", but there's a {value} chance that everything is saved" }, { "at": "HoardingBugInfestation|HoardingBugInfestationEnabled", "not": "false", "text": ". Its Bug Mafia can also steal items" } ],
+              "why": "If SaveAllChance saves everything, no gear is lost either." }
           ]
         },
         {
           "id": "eachkept", "text": "Each piece has a {value} chance of being kept",
           "by": [
-            { "mod": "ConfigurableWipe", "status": "read", "value": "General|GearKeepChance", "set": { "General|KeepGear": "false" },
-              "settings": [ { "at": "General|GearKeepChance", "label": "Chance of keeping each piece" } ] }
+            { "mod": "ConfigurableWipe", "status": "read", "value": "General|GearKeepChance", "unit": "fraction", "set": { "General|KeepGear": "false" },
+              "settings": [ { "at": "General|GearKeepChance", "unit": "fraction", "label": "Chance of keeping each piece" } ] }
           ]
         }
       ]
@@ -162,7 +183,7 @@
     {
       "id": "wipe.worthless", "when": "wipe", "label": "Scrap worth nothing", "kind": "extras",
       "by": [
-        { "mod": "ScienceBird", "status": "read", "settings": [ { "at": "7. Selective Scrap Keeping|Keep Worthless Scrap", "label": "Keep it" } ] },
+        { "mod": "ScienceBird", "status": "read", "settings": [ { "at": "7. Selective Scrap Keeping|Keep Worthless Scrap", "live": true, "label": "Keep it" } ] },
         { "mod": "LethalWashing", "status": "read", "settings": [ { "at": "Washing Machine Options|Prevent Despawn On Team Wipe", "label": "Keep it" }, { "at": "Washing Machine Options|Team Wipe Blacklist", "label": "Items it doesn't keep" } ] }
       ]
     },
@@ -172,7 +193,7 @@
         { "mod": "ScienceBird", "status": "read",
           "settings": [
             { "at": "7. Selective Scrap Keeping|Keep Specific Scrap", "label": "Keep items on the list" },
-            { "at": "7. Selective Scrap Keeping|Scrap To Keep", "label": "The list" },
+            { "at": "7. Selective Scrap Keeping|Scrap To Keep", "label": "The list", "note": "A change to this needs a game restart." },
             { "at": "7. Selective Scrap Keeping|Zero Kept Scrap", "label": "Make kept items worth nothing" }
           ],
           "why": "It only reads the list when the game starts, so a change to the list needs a restart. That has to be fixed before the list can be changed in the lobby." }
@@ -190,7 +211,7 @@
       "by": [
         { "mod": "LGU", "status": "read",
           "settings": [
-            { "at": "Scrap Keeper|Enable Scrap Keeper Upgrade", "label": "Sell the upgrade" },
+            { "at": "Scrap Keeper|Enable Scrap Keeper Upgrade", "label": "Sell the upgrade", "note": "A change to this might need a game restart." },
             { "at": "Scrap Keeper|Initial Keep Scrap Chance Increase", "label": "First level's chance" },
             { "at": "Scrap Keeper|Incremental Keep Scrap Chance Increase", "label": "Extra chance for each level" },
             { "at": "Scrap Keeper|Only Keep Previous Items", "label": "Only scrap from earlier rounds" }
@@ -204,14 +225,14 @@
     },
     {
       "id": "wipe.smartcupboard", "when": "wipe", "label": "Smart Cupboard's storage", "kind": "extras",
-      "by": [ { "mod": "SelfSortingStorage", "status": "read", "settings": [ { "at": "Misc|Prevent memory reset on death", "label": "Keep its list of items" } ], "why": "This keeps the list, not the items on display, so it needs something that saves those too. It doesn't protect the list when you're fired. Each display item can stand for a whole stack." } ]
+      "by": [ { "mod": "SelfSortingStorage", "status": "read", "settings": [ { "at": "Misc|Prevent memory reset on death", "live": true, "label": "Keep its list of items" } ], "why": "This keeps the list, not the items on display, so it needs something that saves those too. It doesn't protect the list when you're fired. Each display item can stand for a whole stack." } ]
     },
     {
       "id": "wipe.shipinventory", "when": "wipe", "label": "ShipInventory's storage", "kind": "extras",
       "by": [
-        { "mod": "ShipInventory", "status": "read", "settings": [ { "at": "?|ChuteSafe", "label": "Keep everything in it" }, { "at": "?|KeepRate", "label": "Keep rate" } ],
+        { "mod": "ShipInventory", "status": "read", "settings": [ { "at": "?|ChuteSafe", "live": true, "label": "Keep everything in it" }, { "at": "?|KeepRate", "live": true, "label": "Keep rate" } ],
           "why": "Read exactly how KeepRate chooses items, and what it means at 0 and 100, before finishing its text." },
-        { "mod": "ShipInventoryUpdated", "status": "read", "settings": [ { "at": "Inventory|ClearOnWipe", "label": "Lose everything in it" } ] }
+        { "mod": "ShipInventoryUpdated", "status": "read", "settings": [ { "at": "Inventory|ClearOnWipe", "live": true, "label": "Lose everything in it" } ] }
       ]
     },
     {
@@ -224,7 +245,7 @@
     },
     {
       "id": "fired.whether", "when": "fired", "label": "Whether you can be fired", "kind": "extras",
-      "by": [ { "mod": "NoQuota", "status": "read", "why": "It counts a missed quota as met, so missing one doesn't get you fired. It has no settings, and ejecting the crew by hand still works." } ]
+      "by": [ { "mod": "NoQuota", "status": "read", "text": "Missing the quota doesn't get you fired", "why": "It counts a missed quota as met, so missing one doesn't get you fired. It has no settings, and ejecting the crew by hand still works." } ]
     },
     {
       "id": "fired.furniture", "when": "fired", "label": "Furniture", "kind": "choice",
@@ -233,9 +254,18 @@
           "id": "kept", "text": "Kept",
           "by": [
             { "mod": "KeepFurniture", "status": "seen", "also": { "fired.suits": "kept", "fired.upgrades": "kept", "fired.scrap": "kept", "fired.gear": "kept" }, "why": "It skips the whole reset, so it also keeps the other lines listed. Connecting code has to split them up. Ship upgrades weren't in the test." },
-            { "mod": "PersistentPurchasesRewritten", "status": "seen", "set": { "General|KeepFurnitures": "true" }, "why": "A television was seen. It also has a setting for each piece of furniture. Check whether it treats ship upgrades as furniture." },
-            { "mod": "KeepUnlocks", "status": "read", "set": { "Cosmetic|KeepFurniture": "true" } },
+            { "mod": "KeepUnlocks", "status": "read", "set": { "Cosmetic|KeepFurniture": "true" },
+              "and": [ { "at": "Miscellaneous|AutoStore", "is": "true", "text": ", and put in storage" }, { "at": "Miscellaneous|AutoStore", "is": "false", "text": ", but not where you put it" } ],
+              "why": "It buys everything again, so it doesn't remember where it was." },
             { "mod": "PersistentPurchases", "status": "blocked", "why": "It breaks the code that resets the save when the game starts." }
+          ]
+        },
+        {
+          "id": "listed", "text": "Most of the base game's furniture is kept",
+          "by": [
+            { "mod": "PersistentPurchasesRewritten", "status": "seen", "set": { "General|KeepFurnitures": "true" },
+              "and": [ { "at": "General|KeepPlacement", "not": "true", "text": ", and put in storage" } ],
+              "why": "A television was seen. It only keeps 18 pieces it knows by name, and each has its own setting (under More settings). It doesn't keep ship upgrades or furniture from mods." }
           ]
         },
         {
@@ -254,9 +284,12 @@
           "id": "kept", "text": "Kept",
           "by": [
             { "mod": "KeepUnlocks", "status": "seen", "set": { "Cosmetic|KeepSuits": "true" } },
-            { "mod": "PersistentPurchasesRewritten", "status": "seen", "set": { "General|KeepSuits": "true" } },
             { "mod": "KeepFurniture", "status": "seen", "also": { "fired.furniture": "kept", "fired.upgrades": "kept", "fired.scrap": "kept", "fired.gear": "kept" } }
           ]
+        },
+        {
+          "id": "listed", "text": "Only the green, hazard, pajama and purple suits are kept",
+          "by": [ { "mod": "PersistentPurchasesRewritten", "status": "seen", "set": { "General|KeepSuits": "true" }, "why": "A hazard suit was seen. Those suits and the orange one are the only ones it knows, and each has its own setting (under More settings)." } ]
         },
         {
           "id": "lost", "text": "Lost, like the normal game", "normal_game": true,
@@ -285,7 +318,7 @@
       "by": [
         { "mod": "PersistentPurchasesRewritten", "status": "read", "settings": [ { "at": "General|KeepPlacement", "label": "Put it back where it was" } ] },
         { "mod": "KeepUnlocks", "status": "read", "settings": [ { "at": "Miscellaneous|AutoStore", "label": "Put it in storage" } ] },
-        { "mod": "GeneralImprovements", "status": "read", "settings": [ { "at": "Ship|SaveShipFurniturePlaces", "label": "Which furniture stays where it was" } ], "why": "Its patches have to be rebuilt after a change. That hasn't been tested with this mod in the game." }
+        { "mod": "GeneralImprovements", "status": "read", "settings": [ { "at": "Ship|SaveShipFurniturePlaces", "live": true, "rebuild": [ "GameNetworkManager|ResetSavedGameValues", "StartOfRound|ResetShipFurniture" ], "label": "Which furniture stays where it was" } ], "why": "Its patches have to be rebuilt after a change. That hasn't been tested with this mod in the game." }
       ]
     },
     {
@@ -304,17 +337,17 @@
     },
     {
       "id": "fired.lgu", "when": "fired", "label": "Lategame Upgrades' upgrades", "kind": "extras",
-      "by": [ { "mod": "LGU", "status": "read", "settings": [ { "at": "_Misc_|Keep upgrades after quota failure", "label": "Keep them" } ] } ]
+      "by": [ { "mod": "LGU", "status": "read", "settings": [ { "at": "_Misc_|Keep upgrades after quota failure", "live": true, "label": "Keep them" } ] } ]
     },
     {
       "id": "fired.crd", "when": "fired", "label": "Company R&D", "kind": "extras",
       "by": [
         { "mod": "CompanyRnD", "status": "read",
           "settings": [
-            { "at": "Getting fired|KeepUpgrades", "label": "Keep research" },
-            { "at": "Getting fired|KeepGear", "label": "Keep active gear effects" },
-            { "at": "Getting fired|KeepScrap", "label": "Keep items stored at the Company" },
-            { "at": "Getting fired|ResearchInProgress", "label": "Unfinished research" }
+            { "at": "Getting fired|KeepUpgrades", "live": true, "label": "Keep research" },
+            { "at": "Getting fired|KeepGear", "live": true, "label": "Keep active gear effects" },
+            { "at": "Getting fired|KeepScrap", "live": true, "label": "Keep items stored at the Company" },
+            { "at": "Getting fired|ResearchInProgress", "live": true, "label": "Unfinished research" }
           ],
           "why": "KeepScrap also decides whether Pegasus in a Jar keeps pegasi left at the Company. KeepCosmetics isn't here because the mod never reads it." }
       ]
@@ -322,8 +355,8 @@
     {
       "id": "fired.shipinventory", "when": "fired", "label": "ShipInventory's storage", "kind": "extras",
       "by": [
-        { "mod": "ShipInventory", "status": "read", "settings": [ { "at": "?|PersistThroughFire", "label": "Keep everything in it" } ] },
-        { "mod": "ShipInventoryUpdated", "status": "read", "why": "It always loses everything in it when you're fired. No setting for that was found in the part that was read." }
+        { "mod": "ShipInventory", "status": "read", "settings": [ { "at": "?|PersistThroughFire", "live": true, "label": "Keep everything in it" } ] },
+        { "mod": "ShipInventoryUpdated", "status": "read", "text": "Everything in it is lost", "why": "It always loses everything in it when you're fired. No setting for that was found in the part that was read." }
       ]
     },
     {

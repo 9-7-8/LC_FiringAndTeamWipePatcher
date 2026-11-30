@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -6,7 +7,7 @@ using UnityEngine;
 
 namespace FiringTeamWipePatcher
 {
-    /// <summary>Tells the host who's in charge, and warns about mods we don't support. Unsupported mods' patches and settings
+    /// <summary>Tells the host when mods are being made to work together, and warns about mods we don't support. Unsupported mods' patches and settings
     /// are never changed, unless someone changes a setting at the terminal. It doesn't blame a mod without proof.</summary>
     internal static class Support
     {
@@ -65,7 +66,7 @@ namespace FiringTeamWipePatcher
             }
         }
 
-        /// <summary>We've read what these plugins' patches do here. They aren't in charge of an event, and they don't need a warning.
+        /// <summary>We've read what these plugins' patches do here. They don't decide what's lost for a whole event, and they don't need a warning.
         /// Add a plugin only after reading it.</summary>
         static readonly HashSet<string> Read = new HashSet<string>
         {
@@ -111,14 +112,8 @@ namespace FiringTeamWipePatcher
         internal static void CheckMods()
         {
             if (Safety.Off != null) return;
-            var working = new List<string>();
-            foreach (When when in System.Enum.GetValues(typeof(When)))
-            {
-                var mods = Deciders.For(when);
-                if (mods.Count < 2 || !Settings.Enabled.Value) continue;
-                working.Add($"{(when == When.Fired ? "When you're fired" : "When everyone dies")}, {Deciders.InCharge(when).Name} is in charge.");
-            }
-            if (working.Count > 0) Tell(string.Join(" ", working) + " To switch, type firing at the terminal.");
+            if (Enum.GetValues(typeof(When)).Cast<When>().Any(w => Deciders.SwitchedTo(w) != null))
+                Tell("Your firing and team wipe mods are set to work together. To choose what happens, type firing at the terminal.");
             var unsupported = NotSupported();
             if (unsupported.Count > 0)
                 Warn($"Not supported: {string.Join(", ", unsupported.Select(m => m.Metadata.Name))}. They might conflict with other mods. We haven't switched off their patches.");

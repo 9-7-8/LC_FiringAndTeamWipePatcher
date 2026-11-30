@@ -7,22 +7,36 @@ using Unity.Netcode;
 
 namespace FiringTeamWipePatcher
 {
-    /// <summary>One line in the terminal menu, as it's sent to guests.</summary>
+    /// <summary>One line in the terminal menu, as it's sent to guests. A line can have more lines inside it.</summary>
     internal class Shown
     {
         public string Id, Section, Label, Value, Note = "";
-        public string[] Choices = new string[0];
-        /// <summary>How much each step changes a number. Empty if it isn't a number that can be changed.</summary>
-        public double[] Steps = new double[0];
+        /// <summary>The line this one is inside, or empty if it's in the section itself.</summary>
+        public string Parent = "";
+        public List<Pick> Picks = new List<Pick>();
     }
 
-    internal class Ask { public string Id, Value, Pin; }
+    /// <summary>Something a line can be changed to.</summary>
+    internal class Pick
+    {
+        public string Id, Text;
+        /// <summary>It's how things are now.</summary>
+        public bool Now;
+        /// <summary>Why it can't be picked, or empty if it can.</summary>
+        public string Off = "";
+        /// <summary>Everything else that would change. The player has to agree to these first.</summary>
+        public List<string> Changes = new List<string>();
+    }
+
+    /// <summary>Agreed is the list of other changes that the player agreed to.</summary>
+    internal class Ask { public string Id, Value, Pin; public List<string> Agreed = new List<string>(); }
 
     /// <summary>What the terminal can change, and who can change it. Only the host decides: guests ask, and their game only
     /// shows what the host sent. The PIN is never sent to guests.</summary>
     internal static class Options
     {
-        internal const string InCharge = "Who's in charge";
+        internal const string Wiped = "What happens when you team wipe", Fired = "What happens when you're fired", More = "More settings from your mods";
+        const string Unsure = "Not sure (see the notes)";
         const int MaxTries = 5;
         static readonly Dictionary<ulong, int> wrongPins = new Dictionary<ulong, int>();
 
@@ -38,57 +52,192 @@ namespace FiringTeamWipePatcher
             LastAnswer = "";
         }
 
-        class Line { public Shown Shown; public When? When; public Found Found; }
+        static string SectionOf(When when) => when == When.Fired ? Fired : Wiped;
+
+        // ---------------- what to show ----------------
+
+        /// <summary>Change makes the change, and returns what to tell the player. It's null if this line can't be changed itself.</summary>
+        class Line { public Shown Shown; public Func<Pick, string> Change; }
+
+        class Event
+        {
+            public When When;
+            public Planner Planner;
+            /// <summary>Which mod decides now. Null if we can't tell.</summary>
+            public Decider Deciding;
+            /// <summary>Why nothing can be picked, or empty if it can.</summary>
+            public string Off = "";
+        }
+
+        static Event Look(When when)
+        {
+            OtherMods.LookAgain();
+            var on = Deciders.On(when);
+            // once a patch has failed to switch, Harmony's list might be wrong
+            bool known = on.Count <= 1 && on.All(Connections.Working) && !Deciders.All.Any(d => d.When == when && Deciders.Failed.Any(f => f.owner == d.Owner));
+            // an unsupported mod is never switched off, so it would still affect every choice
+            var inTheWay = Deciders.All.Where(d => d.When == when && Deciders.Installed(d) && !Deciders.Supported(d)).Select(d => d.Name).ToList();
+            return new Event
+            {
+                When = when,
+                Deciding = !known ? null : on.FirstOrDefault() ?? Deciders.NormalGame,
+                Off = !Settings.Enabled.Value ? "this mod is off in its config" : inTheWay.Count > 0 ? "not ready with " + string.Join(" and ", inTheWay) : "",
+                Planner = new Planner(OtherMods.Roster, Deciders.InRoster(when), Deciders.Leaders(when).Select(d => d.Mod), on.FirstOrDefault()?.Mod, known ? null : Unsure,
+                    (mod, at) => OtherMods.Setting(mod, at)?.Entry.GetSerializedValue(),
+                    (mod, at, value) => OtherMods.Setting(mod, at) is Found f ? OtherMods.Tidy(f.Entry, value) : null,
+                    Deciders.Ready, Deciders.NormalReady(when)),
+            };
+        }
+
+        /// <summary>A mod that decides an event has to have its patches here too, because some mods share a plugin ID.</summary>
+        static bool IsHere(RosterEntry e, When when)
+        {
+            if (e.Blocked || OtherMods.Installed(e.Mod) == null) return false;
+            var decider = Deciders.All.FirstOrDefault(d => d.When == when && d.Mod == e.Mod);
+            return decider == null || Deciders.Installed(decider);
+        }
 
         /// <summary>Host only.</summary>
         static List<Line> All()
         {
             var lines = new List<Line>();
-            foreach (When when in Enum.GetValues(typeof(When)))
+            if (OtherMods.Roster == null) return lines;
+            var unsupported = Support.NotSupported().Select(m => m.Metadata.Name).ToList();
+            string warning = unsupported.Count == 0 ? "" : $"\nNot supported, so this might not be right: {string.Join(", ", unsupported)}.";
+            var events = Enum.GetValues(typeof(When)).Cast<When>().Select(Look).ToList();
+            foreach (var now in events)
             {
-                var mods = Deciders.For(when);
-                if (mods.Count == 0) continue;
-                lines.Add(new Line
+                var when = now.When;
+                foreach (var line in OtherMods.Roster.Lines.Where(l => l.When == Deciders.InRoster(when) && l.Entries.Any(e => IsHere(e, when))))
                 {
-                    When = when,
-                    Shown = new Shown
-                    {
-                        Id = "in charge|" + when, Section = InCharge, Label = when == When.Fired ? "When you're fired" : "When everyone dies",
-                        Value = !Settings.Enabled.Value ? "off in this mod's config" : Deciders.InCharge(when).Name,
-                        Choices = Settings.Enabled.Value && mods.Count > 1 ? mods.Select(m => m.Name).ToArray() : new string[0],
-                        Note = mods.Count > 1 ? "" : "It's the only supported mod that can be in charge, so there's nothing to switch.",
-                    },
-                });
+                    if (line.IsChoice) AddChoices(lines, events, now, line, warning);
+                    else AddExtras(lines, events, now, line);
+                }
             }
-            // which events each mod can be in charge of, including mods whose patches are switched off
-            var deciders = Deciders.All.Where(Deciders.Installed).SelectMany(d => d.Methods.SelectMany(m => Deciders.PatchesOn(m)).Select(p => p.patch)
-                .Concat(Deciders.SwitchedOff.Select(s => s.patch)).Where(p => p.owner == d.Owner).Select(OtherMods.PluginOf)
-                .Where(p => p != null).Select(p => (guid: p.Metadata.GUID, d))).Distinct().ToLookup(x => x.guid, x => x.d);
-            foreach (var f in OtherMods.Find().OrderBy(f => f.Mod.Metadata.Name))
+
+            // everything else that might be about this, by mod, because we don't know what it does
+            var rest = OtherMods.Find().Where(f => lines.All(l => l.Shown.Id != SettingId(f))).GroupBy(f => f.Mod.Metadata.GUID)
+                .OrderBy(g => g.First().Mod.Metadata.Name, StringComparer.OrdinalIgnoreCase);
+            foreach (var mod in rest)
             {
-                string note;
-                var theirs = deciders[f.Mod.Metadata.GUID].ToList();
-                if (theirs.Any(Deciders.HasPatchesOff)) note = "NOT IN USE: another mod is in charge.";
-                else if (f.Known != null) note = "In use. From reading the mod's code, changes should work right away.";
-                else if (theirs.Any(Deciders.Supported)) note = "This mod is in charge. It's not confirmed that changing this works without a restart.";
-                else note = "This might not be about team deaths or being fired. It's not confirmed that changing it works without a restart.";
-                var shown = new Shown { Id = "setting|" + f.Id, Section = f.Mod.Metadata.Name, Label = f.Entry.Definition.Key, Value = f.Entry.GetSerializedValue(), Note = note };
-                Describe(f.Entry, shown);
-                lines.Add(new Line { Found = f, Shown = shown });
+                string id = "mod|" + mod.Key;
+                lines.Add(new Line { Shown = new Shown { Id = id, Section = More, Label = mod.First().Mod.Metadata.Name, Value = Count(mod.Count()) } });
+                foreach (var f in mod) AddSetting(lines, events, f, More, id, f.Entry.Definition.Key, null);
             }
             return lines;
         }
 
-        static void Describe(ConfigEntryBase e, Shown shown)
+        static string Count(int settings) => settings == 1 ? "1 setting" : settings + " settings";
+
+        static void AddChoices(List<Line> lines, List<Event> events, Event now, RosterLine line, string warning)
+        {
+            var outcome = now.Planner.Now[line];
+            var shown = new Shown { Id = "line|" + line.Id, Section = SectionOf(now.When), Label = line.Label, Value = outcome.Text };
+            foreach (var choice in line.Choices)
+            {
+                var here = choice.By.FirstOrDefault(e => IsHere(e, now.When));
+                if (here == null && !choice.NormalGame) continue;
+                bool isNow = outcome.Choice == choice;
+                var plan = now.Off == "" ? now.Planner.For(line, choice) : null;
+                shown.Picks.Add(new Pick
+                {
+                    Id = choice.Id, Now = isNow, Changes = plan?.Changes ?? new List<string>(),
+                    Text = isNow ? outcome.Text : plan?.Text ?? (here == null ? choice.Text : now.Planner.Describe(choice, here, new Dictionary<string, string>())),
+                    Off = plan != null ? "" : now.Off != "" ? now.Off : "not ready yet",
+                });
+            }
+            shown.Note = (now.Deciding != null ? $"Decided by: {now.Deciding.Name}."
+                : "More than one mod might be deciding this, or one might not be working. If there's a warning on the first page, it says more.") + warning;
+            lines.Add(new Line { Shown = shown, Change = pick => Use(now.When, line.Id, pick.Id) });
+            if (outcome.Entry == null) return;
+            foreach (var s in outcome.Entry.Settings)
+                if (OtherMods.Setting(outcome.Entry.Mod, s.At) is Found f) AddSetting(lines, events, f, shown.Section, shown.Id, s.Label, s);
+        }
+
+        static void AddExtras(List<Line> lines, List<Event> events, Event now, RosterLine line)
+        {
+            var shown = new Shown { Id = "line|" + line.Id, Section = SectionOf(now.When), Label = line.Label };
+            lines.Add(new Line { Shown = shown });
+            int first = lines.Count;
+            var texts = new List<string>();
+            foreach (var entry in line.By.Where(e => IsHere(e, now.When)))
+            {
+                // a mod that isn't deciding this event doesn't use its settings for it
+                var decider = Deciders.All.FirstOrDefault(d => d.When == now.When && d.Mod == entry.Mod);
+                if (decider != null && now.Deciding != decider) continue;
+                if (entry.Text != null) texts.Add($"{entry.Text} ({OtherMods.Installed(entry.Mod).Metadata.Name})");
+                bool many = line.By.Count(e => IsHere(e, now.When)) > 1;
+                foreach (var s in entry.Settings)
+                    if (OtherMods.Setting(entry.Mod, s.At) is Found f)
+                        AddSetting(lines, events, f, shown.Section, shown.Id, s.Label + (many ? $" ({f.Mod.Metadata.Name})" : ""), s);
+            }
+            var inside = lines.Skip(first).Select(l => l.Shown).ToList();
+            if (inside.Count + texts.Count == 0) lines.RemoveAt(first - 1); // nothing here is being used, or can be changed
+            else if (inside.Count == 0) shown.Value = texts.Count == 1 ? texts[0] : "see more";
+            else shown.Value = inside.Count == 1 && texts.Count == 0 ? $"{inside[0].Label}: {inside[0].Value}" : Count(inside.Count);
+            shown.Note = string.Join("\n", texts);
+        }
+
+        // ---------------- other mods' settings ----------------
+
+        static string SettingId(Found f) => "setting|" + f.Id;
+
+        static void AddSetting(List<Line> lines, List<Event> events, Found f, string section, string parent, string label, RosterSetting known)
+        {
+            string id = SettingId(f), now = f.Entry.GetSerializedValue();
+            if (lines.Any(l => l.Shown.Id == id)) return; // it's already in another line
+            var shown = new Shown { Id = id, Section = section, Parent = parent, Label = label, Value = Pretty(f.Entry, now, known?.Unit) };
+            foreach (string value in Values(f.Entry, known?.Unit))
+                shown.Picks.Add(new Pick
+                {
+                    Id = value, Text = Pretty(f.Entry, value, known?.Unit), Now = value == now,
+                    // one setting can change more than one line
+                    Changes = value == now ? new List<string>() : events.Where(e => e.Deciding?.Mod != null && OtherMods.Roster.Mods[e.Deciding.Mod].Plugin == f.Mod.Metadata.GUID)
+                        .SelectMany(e => e.Planner.ChangedBy(f.Entry.Definition.Section + "|" + f.Entry.Definition.Key, value, parent.StartsWith("line|") ? parent.Substring(5) : "")).ToList(),
+                });
+            shown.Note = $"From {f.Mod.Metadata.Name}. " + (known?.Note ?? (known != null && known.Live ? "From reading its code, changes should work right away."
+                : "It's not confirmed that changing this works without a restart.")) + (shown.Picks.Count == 0 ? "\nThis can only be changed in its config file." : "");
+            lines.Add(new Line { Shown = shown, Change = pick => SetOther(f, pick.Id, shown) });
+        }
+
+        static string Pretty(ConfigEntryBase e, string value, string unit) =>
+            e.SettingType == typeof(bool) ? (value == "true" ? "Yes" : "No") : unit != null ? Planner.Show(value, unit) : value;
+
+        /// <summary>What a setting can be changed to from here, as its config file would write it.</summary>
+        static List<string> Values(ConfigEntryBase e, string unit)
         {
             var type = e.SettingType;
-            if (type == typeof(bool)) shown.Choices = new[] { "true", "false" };
-            else if (type.IsEnum) shown.Choices = Attribute.IsDefined(type, typeof(FlagsAttribute)) ? new string[0] : Enum.GetNames(type);
-            else if (type == typeof(int)) shown.Steps = new double[] { -100, -10, -1, 1, 10, 100 };
-            else if (type == typeof(float) || type == typeof(double)) shown.Steps = new[] { -10, -1, -0.1, -0.01, 0.01, 0.1, 1, 10 };
+            if (type == typeof(bool)) return new List<string> { "true", "false" };
+            if (type.IsEnum) return Attribute.IsDefined(type, typeof(FlagsAttribute)) ? new List<string>() : Enum.GetNames(type).ToList();
+            if (type != typeof(int) && type != typeof(float) && type != typeof(double)) return new List<string>();
+            double now = Convert.ToDouble(e.BoxedValue, CultureInfo.InvariantCulture);
+            IEnumerable<double> all;
+            if (unit != null)
+            {
+                double whole = unit == "fraction" ? 1 : 100;
+                all = new[] { 0, 0.25, 0.5, 0.75, 1 }.Select(n => n * whole)
+                    .Concat(new[] { -0.1, -0.01, 0, 0.01, 0.1 }.Select(n => now + n * whole)).Where(n => n >= 0 && n <= whole);
+            }
+            else all = (type == typeof(int) ? new double[] { -100, -10, -1, 0, 1, 10, 100 } : new[] { -10, -1, -0.1, 0, 0.1, 1, 10 }).Select(n => now + n);
+            return all.OrderBy(n => n).Select(n => Number(e, n)).Where(v => v != null).Distinct().ToList();
+        }
+
+        /// <summary>The number as its config file would write it, inside the setting's own limits, or null if it can't be one.</summary>
+        static string Number(ConfigEntryBase entry, double n)
+        {
+            if (double.IsNaN(n) || double.IsInfinity(n)) return null;
+            object value;
+            try { value = Convert.ChangeType(entry.SettingType == typeof(int) ? Math.Round(n) : Math.Round(n, 4), entry.SettingType, CultureInfo.InvariantCulture); }
+            catch (OverflowException) { return null; }
+            if (value is float f && float.IsInfinity(f)) return null;
+            var limits = entry.Description?.AcceptableValues;
+            if (limits != null) value = limits.Clamp(value);
+            return TomlTypeConverter.ConvertToString(value, entry.SettingType);
         }
 
         internal static List<Shown> ForMenu() => Settings.IsHost ? All().Select(l => l.Shown).ToList() : FromHost;
+
+        // ---------------- changing things ----------------
 
         /// <summary>Why this player can't change anything, or null if they can. Only the host's answer counts.</summary>
         static string Refuse(ulong player, string pin)
@@ -114,48 +263,69 @@ namespace FiringTeamWipePatcher
             string no = Refuse(player, ask.Pin);
             if (no != null) return no;
             var line = All().FirstOrDefault(l => l.Shown.Id == ask.Id);
-            if (line == null || ask.Value == null) return "That can't be changed here.";
-            string answer = line.When != null ? PutInCharge(line, ask.Value) : SetOther(line, ask.Value);
+            var pick = line?.Change == null ? null : line.Shown.Picks.FirstOrDefault(p => p.Id == ask.Value);
+            if (pick == null) return "That can't be changed here. Something else might have changed, so look again.";
+            if (pick.Off != "") return $"That can't be picked: {pick.Off}.";
+            // only make the changes the player saw
+            if (!pick.Changes.SequenceEqual(ask.Agreed ?? new List<string>())) return "Something else has changed, so nothing was done. Look again.";
+            string answer = line.Change(pick);
             Net.SendChoices();
             return answer;
         }
 
-        static string PutInCharge(Line line, string name)
+        /// <summary>Changes the settings a choice needs, then switches mods. If the result isn't right, it's all put back.</summary>
+        static string Use(When when, string lineId, string choiceId)
         {
-            if (!line.Shown.Choices.Contains(name)) return "That can't be changed here.";
-            var when = line.When.Value;
-            var mod = Deciders.For(when).FirstOrDefault(d => d.Name == name);
-            if (mod == null) return "That mod isn't supported.";
-            Settings.InCharge(when).Value = mod.Owner; // this also switches the patches
-            // check what really happened, not just the setting
-            bool right = Deciders.InCharge(when) == mod && !Deciders.HasPatchesOff(mod)
-                && Deciders.For(when).Where(d => d != mod).All(d => d.Methods.All(m => Deciders.PatchesOn(m).All(p => p.patch.owner != d.Owner)))
-                && !Deciders.Failed.Any(f => Deciders.All.Any(d => d.When == when && d.Owner == f.owner));
-            return right ? $"{mod.Name} is now in charge." : "It didn't switch properly, so mods might conflict. See the log.";
+            var before = Look(when);
+            var line = before.Planner.Lines.First(l => l.Id == lineId);
+            var choice = line.Choices.First(c => c.Id == choiceId);
+            var plan = before.Off == "" ? before.Planner.For(line, choice) : null;
+            if (plan == null) return "That can't be picked any more. Look again.";
+            var decider = plan.Mod == null ? Deciders.NormalGame : Deciders.All.First(d => d.When == when && d.Mod == plan.Mod);
+
+            string problem = null, decidedBefore = Settings.InCharge(when).Value;
+            var changed = new List<(Found found, string value)>();
+            foreach (var s in plan.Set)
+            {
+                var found = OtherMods.Setting(plan.Mod, s.Key);
+                if (found == null) { problem = s.Key + " wasn't found"; break; }
+                changed.Add((found, found.Entry.GetSerializedValue()));
+                problem = OtherMods.Set(found, s.Value);
+                if (problem != null) break;
+            }
+            if (problem == null)
+            {
+                Decide(when, decider.Owner);
+                // check what really happened, not just the settings. Nothing else can have changed, except what was agreed to
+                var now = Look(when);
+                var others = now.Planner.Lines.Where(l => l != line && now.Planner.Now[l].Text != before.Planner.Now[l].Text).Select(l => $"{l.Label}: {now.Planner.Now[l].Text}");
+                if (now.Deciding == decider && now.Planner.Now[line].Choice == choice && new HashSet<string>(others).SetEquals(plan.Changes))
+                    return $"{line.Label}: {now.Planner.Now[line].Text}.";
+                problem = $"{now.Deciding?.Name ?? "more than one mod, or one that isn't working,"} is deciding, and the result is \"{now.Planner.Now[line].Text}\"";
+            }
+
+            Plugin.Log.LogError($"{lineId} couldn't be changed to {choiceId} ({problem}), so it's being put back");
+            changed.Reverse();
+            bool back = true;
+            foreach (var (found, value) in changed) back &= OtherMods.Set(found, value) == null;
+            Decide(when, decidedBefore);
+            var after = Look(when);
+            back &= after.Deciding == before.Deciding && before.Planner.Lines.All(l => after.Planner.Now[l].Text == before.Planner.Now[l].Text);
+            return back ? "That didn't work, so it was put back how it was. See the log."
+                : "That didn't work, and it couldn't all be put back, so mods might conflict. See the log, and restart the game.";
         }
 
-        static string SetOther(Line line, string value)
+        static void Decide(When when, string owner)
         {
-            var entry = line.Found.Entry;
-            if (line.Shown.Choices.Length > 0) { if (!line.Shown.Choices.Contains(value)) return "That can't be changed here."; }
-            else if (line.Shown.Steps.Length == 0 || (value = Number(entry, value)) == null) return "That can't be changed here.";
-            string problem = OtherMods.Set(line.Found, value);
-            string now = entry.GetSerializedValue();
-            if (problem != null) return $"There was a problem: {problem}. It's now {now}. See the log.";
-            return $"It's now {now}. {line.Shown.Note}";
+            Settings.InCharge(when).Value = owner; // this also switches the patches, unless it was already that
+            Deciders.Apply();
         }
 
-        /// <summary>The number as its config file would write it, inside the setting's own limits, or null if it isn't one.</summary>
-        static string Number(ConfigEntryBase entry, string text)
+        static string SetOther(Found found, string value, Shown shown)
         {
-            if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double n) || double.IsNaN(n) || double.IsInfinity(n)) return null;
-            object value;
-            try { value = Convert.ChangeType(entry.SettingType == typeof(int) ? Math.Round(n) : Math.Round(n, 4), entry.SettingType, CultureInfo.InvariantCulture); }
-            catch (OverflowException) { return null; }
-            if (value is float f && float.IsInfinity(f)) return null;
-            var limits = entry.Description?.AcceptableValues;
-            if (limits != null) value = limits.Clamp(value);
-            return TomlTypeConverter.ConvertToString(value, entry.SettingType);
+            string problem = OtherMods.Set(found, value);
+            string now = Pretty(found.Entry, found.Entry.GetSerializedValue(), found.Known?.Unit);
+            return problem != null ? $"There was a problem: {problem}. It's now {now}. See the log." : $"{shown.Label}: {now}. {shown.Note}";
         }
     }
 }

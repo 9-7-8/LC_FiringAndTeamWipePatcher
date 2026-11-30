@@ -17,7 +17,9 @@ namespace FiringTeamWipePatcher
     /// --ftwp-control: our patches are off, so it shows what the other mods do by themselves.
     /// Otherwise, it puts each installed mod in charge, one at a time, in one lobby.
     /// --ftwp-transpilers: the same, but only the two mods whose transpilers look for code that another mod might change.
-    /// --ftwp-connect: those two with Scrap Insurance installed, before and after it's bought.</summary>
+    /// --ftwp-connect: those two with Scrap Insurance installed, before and after it's bought.
+    /// --ftwp-menu-wipe and --ftwp-menu-fired: picks each choice for that event, as someone at the terminal would. These are the
+    /// tests a choice has to pass to be marked as tested in the roster.</summary>
     internal static class SelfTest
     {
         const string SaveName = "FiringTeamWipeSelfTest", ScrapName = "Metal sheet", GearName = "Shovel";
@@ -26,6 +28,7 @@ namespace FiringTeamWipePatcher
         internal static readonly bool Wanted = HasFlag("--ftwp-selftest");
         internal static readonly bool Control = Wanted && HasFlag("--ftwp-control");
         static readonly bool Alone = Wanted && HasFlag("--ftwp-alone"), Connect = Wanted && HasFlag("--ftwp-connect"),
+            MenuWipe = Wanted && HasFlag("--ftwp-menu-wipe"), MenuFired = Wanted && HasFlag("--ftwp-menu-fired"),
             Transpilers = Connect || (Wanted && HasFlag("--ftwp-transpilers"));
 
         static readonly List<string> results = new List<string>(), errors = new List<string>();
@@ -134,6 +137,15 @@ namespace FiringTeamWipePatcher
 
             if (Alone) yield return AloneRun();
             else if (Control) yield return ControlRun();
+            else if (MenuWipe || MenuFired)
+            {
+                Settings.Enabled.ConfigFile.SaveOnConfigSet = false; // what's picked isn't kept for the next run
+                CheckLines();
+                ReadMenu();
+                if (MenuWipe) yield return MenuWipeRun();
+                else yield return MenuFiredRun();
+                Check("nothing failed to switch during the test", () => Deciders.Failed.Any() ? string.Join(", ", Deciders.Failed) : null);
+            }
             else yield return EachInCharge();
         }
 
@@ -213,7 +225,7 @@ namespace FiringTeamWipePatcher
             yield return new WaitForSecondsRealtime(3f);
             Check(what + ": being fired has started", () => Ship.firingPlayersCutsceneRunning ? null : "it hasn't");
             if (!Control && !Alone)
-                Check(what + ": who's in charge can't be changed now", () => Ask("in charge|" + When.Fired, "anything") == "You can't change these right now." ? null : "it can");
+                Check(what + ": nothing can be changed now", () => Ask("line|fired.suits", "anything") == "You can't change these right now." ? null : "it can");
             yield return Until(() => !Ship.firingPlayersCutsceneRunning && Ship.inShipPhase, 120f);
             yield return new WaitForSecondsRealtime(12f);
             Check(what + ": it's over, and the quotas are reset", () => !Ship.firingPlayersCutsceneRunning && Ship.inShipPhase && TimeOfDay.Instance.timesFulfilledQuota == 0 ? null : "no");
@@ -228,6 +240,11 @@ namespace FiringTeamWipePatcher
 
         static IEnumerator Buy(int id)
         {
+            if (Copies(id) == 0 && Unlockables[id].inStorage)
+            {
+                Ship.ReturnUnlockableFromStorageServerRpc(id);
+                yield return new WaitForSecondsRealtime(4f);
+            }
             if (Copies(id) == 0)
             {
                 var terminal = Object.FindObjectOfType<Terminal>();
@@ -240,7 +257,13 @@ namespace FiringTeamWipePatcher
         }
 
         /// <summary>Uses the same code as the terminal. Returns the answer the player would see.</summary>
-        static string Ask(string id, string value) => Options.Change(NetworkManager.ServerClientId, new Ask { Id = id, Value = value });
+        static string Ask(string id, string value, List<string> agreed = null) =>
+            Options.Change(NetworkManager.ServerClientId, new Ask { Id = id, Value = value, Agreed = agreed ?? new List<string>() });
+
+        static Shown Line(string id) => Options.ForMenu().FirstOrDefault(o => o.Id == id);
+
+        /// <summary>Owned, even if it's in storage. Stored furniture is taken out of the ship.</summary>
+        static bool Kept(int id) => Unlockables[id].hasBeenUnlockedByPlayer && (Copies(id) == 1 || (Copies(id) == 0 && Unlockables[id].inStorage));
 
         static bool PatchesOn(Decider d) => d.Methods.All(m => Deciders.PatchesOn(m).Any(p => p.patch.owner == d.Owner));
         static bool AnyPatchOn(Decider d) => d.Methods.Any(m => Deciders.PatchesOn(m).Any(p => p.patch.owner == d.Owner));
@@ -265,7 +288,7 @@ namespace FiringTeamWipePatcher
                     .Where(m => Deciders.PatchesOn(m).Any(p => p.patch.owner.StartsWith(Plugin.Guid))).Select(m => m.Name).ToList();
                 return ours.Count == 0 ? null : string.Join(", ", ours);
             });
-            Check("alone: no warnings, no settings in the menu, and no backup folder", () => Support.Warnings.Any() ? string.Join("; ", Support.Warnings)
+            Check("alone: no warnings, nothing in the menu, and no backup folder", () => Support.Warnings.Any() ? string.Join("; ", Support.Warnings)
                 : Options.ForMenu().Count > 0 ? string.Join("; ", Options.ForMenu().Select(o => o.Section + ": " + o.Label)) : Directory.Exists(BackupsFolder) ? "there's a backup folder" : null);
             yield return Stock(5);
             yield return EveryoneDies("alone, everyone dies");
@@ -403,6 +426,189 @@ namespace FiringTeamWipePatcher
             Check("nothing failed to switch during the test", () => Deciders.Failed.Any() ? string.Join(", ", Deciders.Failed) : null);
         }
 
+        // ---------------- picking what happens ----------------
+
+        /// <summary>Every line that should be in the menu is there, and no others.</summary>
+        static void CheckLines()
+        {
+            foreach (var o in Options.ForMenu())
+            {
+                Note($"menu: {o.Section} > {(o.Parent == "" ? "" : o.Parent + " > ")}{o.Label}: {o.Value}");
+                foreach (var p in o.Picks.Where(_ => o.Id.StartsWith("line|")))
+                    Note($"    {(p.Now ? "(now) " : "")}{p.Text}{(p.Off == "" ? "" : $" ({p.Off})")}{(p.Changes.Count == 0 ? "" : " [also changes " + string.Join("; ", p.Changes) + "]")}");
+            }
+            Check("the menu has a line for everything an installed mod affects, and no others", () =>
+            {
+                var shown = Options.ForMenu().Where(o => o.Id.StartsWith("line|")).Select(o => o.Id.Substring(5)).ToList();
+                var wanted = OtherMods.Roster.Lines.Where(l => l.Entries.Any(e => !e.Blocked && OtherMods.Installed(e.Mod) != null)).Select(l => l.Id).ToList();
+                // if its only mods aren't deciding, there's nothing in use to show
+                wanted.Remove("fired.placement");
+                shown.Remove("fired.placement");
+                string missing = string.Join(", ", wanted.Except(shown)), extra = string.Join(", ", shown.Except(wanted));
+                return missing == "" && extra == "" ? null : $"missing: {missing}. Extra: {extra}";
+            });
+        }
+
+        /// <summary>Opens every page of the real terminal menu, except ones that would change something, and checks what it says.</summary>
+        static void ReadMenu()
+        {
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            var copy = Options.ForMenu();
+            Note($"building the menu took {timer.ElapsedMilliseconds} ms, for {copy.Count} lines");
+            string before = string.Join("\n", copy.Select(o => o.Id + o.Value));
+            Menu.Source = () => copy;
+            Check("every page of the real menu can be opened and read", ReadPages);
+            Menu.Source = Options.ForMenu;
+            Check("reading the menu changed nothing", () => string.Join("\n", Options.ForMenu().Select(o => o.Id + o.Value)) == before ? null : "something changed");
+        }
+
+        static string ReadPages()
+        {
+            var menu = new Menu();
+            menu.Initialization();
+            string main = menu.Text;
+            Note("page:\n" + main);
+            if (!main.Contains(Options.Wiped) || !main.Contains(Options.Fired)) return "the two sections aren't on the first page";
+            string[] never = { "Leave", "Change them all", "Change it again" };
+            var pages = new HashSet<string> { main };
+            var todo = new Queue<List<int>>();
+            todo.Enqueue(new List<int>());
+            while (todo.Count > 0 && pages.Count < 400)
+            {
+                var path = todo.Dequeue();
+                menu.Initialization();
+                foreach (int step in path) menu.Pick(step);
+                for (int i = 0; i < menu.Names.Count; i++)
+                {
+                    string name = menu.Names[i];
+                    // only follow lines that open another page
+                    if (never.Contains(name) || name == "Back" || name == "Enter the PIN" || menu.IsChange(i)) continue;
+                    menu.Pick(i);
+                    if (pages.Add(menu.Text))
+                    {
+                        Note("page:\n" + menu.Text);
+                        todo.Enqueue(path.Concat(new[] { i }).ToList());
+                    }
+                    menu.Initialization();
+                    foreach (int step in path) menu.Pick(step);
+                }
+            }
+            Note($"{pages.Count} pages");
+            string odd = pages.FirstOrDefault(p => p.Contains("{value}") || p.Contains(": ?"));
+            return odd != null ? "a page has a value missing:\n" + odd : pages.Count >= 400 ? "there are too many pages to check" : null;
+        }
+
+        /// <summary>Picks a choice, agreeing to whatever else it says will change, then checks that nothing else did.</summary>
+        static void Choose(string lineId, string choiceId, string wantedMod = null) => Check($"pick {lineId} = {choiceId}", () =>
+        {
+            string id = "line|" + lineId;
+            var lines = Options.ForMenu().Where(o => o.Id.StartsWith("line|")).ToDictionary(o => o.Id, o => o);
+            if (!lines.TryGetValue(id, out var line)) return "there's no such line";
+            var pick = line.Picks.FirstOrDefault(p => p.Id == choiceId);
+            if (pick == null) return "there's no such choice";
+            if (pick.Off != "") return "it can't be picked: " + pick.Off;
+            if (pick.Changes.Count > 0)
+            {
+                Note($"{lineId} = {choiceId} also changes {string.Join("; ", pick.Changes)}");
+                Ask(id, choiceId);
+                if (Options.ForMenu().Any(o => lines.TryGetValue(o.Id, out var old) && old.Value != o.Value)) return "it changed without agreeing to the other changes";
+            }
+            string answer = Ask(id, choiceId, pick.Changes);
+            var now = Line(id);
+            if (now?.Picks.FirstOrDefault(p => p.Now)?.Id != choiceId) return $"it's \"{now?.Value}\". The answer was: {answer}";
+            if (answer != $"{now.Label}: {now.Value}.") return "the answer was: " + answer;
+            if (now.Value != pick.Text) return $"it said \"{pick.Text}\", but it's \"{now.Value}\"";
+            var when = lineId.StartsWith("fired") ? When.Fired : When.EveryoneDied;
+            var on = Deciders.On(when);
+            Note($"{lineId} = {choiceId}: \"{now.Value}\", {now.Note}");
+            return on.Count > 1 ? "more than one is on: " + string.Join(", ", on.Select(d => d.Name))
+                : wantedMod != null && (on.FirstOrDefault() ?? Deciders.NormalGame).Name != wantedMod ? $"{on.FirstOrDefault()?.Name ?? "nothing"} is on, not {wantedMod}" : null;
+        });
+
+        /// <summary>How many of 10 pieces Save Our Loot saves, using the same random numbers as its code. Its first one is for saving everything.</summary>
+        static int Rolls(float chance)
+        {
+            var random = new System.Random(Ship.randomMapSeed + 369);
+            return Enumerable.Range(0, 11).Select(_ => random.NextDouble()).Skip(1).Count(n => n >= 1f - chance);
+        }
+
+        static void Left(string what, int scrap, int gear) => Check($"{what}: {scrap} scrap and {gear} gear are left", () => Counts() == $"{scrap} scrap, {gear} gear" ? null : Counts());
+
+        static IEnumerator MenuWipeRun()
+        {
+            foreach (string choice in new[] { "all", "valuelosteach", "valuelost", "old", "valuesaved", "each", "none" })
+            {
+                Choose("wipe.scrap", choice);
+                if (choice == "valuesaved") SetOther("MrHydralisk.SaveOurLoot", "SaveAllChance", "0"); // its 25% chance to save everything would hide the results
+                yield return Stock(5);
+                yield return EveryoneDies("scrap = " + choice);
+                // the dead player's ship has only this scrap, so these are exact. Each piece is worth 10
+                int scrap = choice == "all" ? 10 : choice == "old" ? 5 : choice == "none" ? 0
+                    : choice == "valuesaved" ? 2 // 25%: it stops once less than 25 is left
+                    : choice == "each" ? Rolls(0.5f) : -1; // the rest are checked below
+                if (choice == "valuelost" || choice == "valuelosteach")
+                    Check($"scrap = {choice}: about 12.5% of its value is lost, and no gear", () => (Aboard(ScrapName).Count == 8 || Aboard(ScrapName).Count == 9) && Aboard(GearName).Count == 10 ? null : Counts());
+                else Left("scrap = " + choice, scrap, 10);
+                if (choice == "old") Check("scrap = old: it's the old scrap", () => Aboard(ScrapName).All(g => g.scrapPersistedThroughRounds) ? null : "some of it's new");
+            }
+
+            // gear and scrap together, with Save Our Loot doing both
+            Choose("wipe.gear", "eachlost", "Save Our Loot");
+            SetOther("MrHydralisk.SaveOurLoot", "EquipmentLossChance", "1"); // other gear, such as the clipboard, would change anything in between
+            Choose("wipe.scrap", "all", "Save Our Loot");
+            yield return Stock(5);
+            yield return EveryoneDies("scrap = all, gear = eachlost");
+            Left("scrap = all, gear = eachlost at 100%", 10, 0);
+            Choose("wipe.gear", "all");
+            yield return NormalGame(When.EveryoneDied);
+            yield return Stock(5);
+            yield return EveryoneDies("the normal game");
+            Left("every supported mod off", 0, 10);
+        }
+
+        static IEnumerator NormalGame(When when)
+        {
+            Settings.InCharge(when).Value = Deciders.NormalGame.Owner;
+            Check($"{when}: every supported mod is off", () => Deciders.On(when).Count == 0 ? null : string.Join(", ", Deciders.On(when).Select(d => d.Name)));
+            yield return null;
+        }
+
+        static IEnumerator MenuFiredRun()
+        {
+            int tv = Find("Television"), suit = Find("Hazard suit"), teleporter = Find("Teleporter");
+            Check("find the television, hazard suit and teleporter", () => tv >= 0 && suit >= 0 && teleporter >= 0 ? null : $"{tv}, {suit}, {teleporter}");
+            if (tv < 0 || suit < 0 || teleporter < 0) yield break;
+            // each step changes one thing, then checks them all: the line, the choice, then what's left
+            var steps = new (string line, string choice, int tvs, int suits, int teleporters, int items)[]
+            {
+                (null, "what's used before anyone picks", 1, 1, 1, 10),
+                ("fired.scrap", "lost", 1, 1, 1, 0),
+                ("fired.furniture", "lost", 0, 1, 1, 0),
+                ("fired.upgrades", "lost", 0, 1, 0, 0),
+                ("fired.suits", "lost", 0, 0, 0, 0),
+                ("fired.furniture", "listed", 1, 0, 0, 0),
+                ("fired.suits", "listed", 1, 1, 0, 0),
+                ("fired.scrap", "kept", 1, 1, 1, 10),
+                (null, "the normal game", 0, 0, 0, 0),
+            };
+            foreach (var (line, choice, tvs, suits, teleporters, items) in steps)
+            {
+                string what = line == null ? choice : $"{line} = {choice}";
+                if (line != null) Choose(line, choice);
+                else if (choice == "the normal game") yield return NormalGame(When.Fired);
+                foreach (int id in new[] { tv, suit, teleporter }) yield return Buy(id);
+                yield return Stock();
+                yield return GetFired(what);
+                yield return new WaitForSecondsRealtime(8f); // these can buy things back, then store them, a few seconds later
+                Left(what, items, items);
+                foreach (var (id, wanted) in new[] { (tv, tvs), (suit, suits), (teleporter, teleporters) })
+                    Check($"{what}: {Unlockables[id].unlockableName} {(wanted == 1 ? "kept" : "lost")}", () => (wanted == 1 ? Kept(id) : Copies(id) == 0 && !Unlockables[id].inStorage) ? null
+                        : $"there are {Copies(id)}, unlocked {Unlockables[id].hasBeenUnlockedByPlayer}, in storage {Unlockables[id].inStorage}");
+                if (line == null) continue;
+                Check($"{what}: the menu still says the same", () => Line("line|" + line)?.Picks.FirstOrDefault(p => p.Now)?.Id == choice ? null : "it doesn't");
+            }
+        }
+
         /// <summary>Checks Harmony's own list of patches, not just our record of them.</summary>
         static string OnlyThisIsOn(Decider chosen)
         {
@@ -416,11 +622,7 @@ namespace FiringTeamWipePatcher
         static void PutInCharge(Decider d)
         {
             Settings.Enabled.ConfigFile.SaveOnConfigSet = false; // who's in charge isn't kept for the next run
-            Check($"put {d.Name} in charge, in this lobby", () =>
-            {
-                string answer = Ask("in charge|" + d.When, d.Name);
-                return answer == $"{d.Name} is now in charge." ? null : answer;
-            });
+            Settings.InCharge(d.When).Value = d.Owner;
             Check($"{d.Name}: it's the only one on", () => OnlyThisIsOn(d));
         }
 
@@ -428,7 +630,8 @@ namespace FiringTeamWipePatcher
         {
             var found = OtherMods.Find().FirstOrDefault(f => f.Mod.Metadata.GUID == guid && f.Entry.Definition.Key == key);
             if (found == null) return "it wasn't found";
-            string before = found.Entry.GetSerializedValue(), answer = Ask("setting|" + found.Id, value), now = found.Entry.GetSerializedValue();
+            string before = found.Entry.GetSerializedValue(), id = "setting|" + found.Id,
+                answer = Ask(id, value, Line(id)?.Picks.FirstOrDefault(p => p.Id == value)?.Changes), now = found.Entry.GetSerializedValue();
             if (now != value) return $"it's {now}. The answer was: {answer}";
             return before == value || OtherMods.Originals().ContainsKey(found.Id) ? null : "it wasn't backed up";
         });

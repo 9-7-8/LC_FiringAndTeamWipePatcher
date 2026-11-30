@@ -17,9 +17,12 @@ namespace FiringTeamWipePatcher
         internal static void Setup(Harmony harmony)
         {
             var guards = new Harmony(Plugin.Guid + ".guard");
-            string doing = "finding its patches";
+            string doing = "";
             try
             {
+                doing = "reading its list of choices";
+                OtherMods.LoadRoster();
+                doing = "finding its patches";
                 var classes = AccessTools.GetTypesFromAssembly(typeof(Plugin).Assembly)
                     .Where(t => t.GetCustomAttributes(typeof(HarmonyPatch), false).Length > 0).ToList();
                 // add the handlers first. Once a small method has been built into another one, it may be too late
@@ -40,7 +43,7 @@ namespace FiringTeamWipePatcher
             catch (Exception e)
             {
                 Plugin.Log.LogError($"Something went wrong while {doing}, so {Plugin.Name} is off: {e}");
-                Off = "It's OFF, because it doesn't work with this version of the game. Your other mods haven't been changed, so they might conflict.";
+                Off = "It's OFF, because it couldn't be set up. Your other mods haven't been changed, so they might conflict.";
                 try { harmony.UnpatchSelf(); }
                 catch (Exception e2) { Plugin.Log.LogError($"Some of its patches couldn't be taken out again: {e2}"); }
                 Support.Warn(Off);

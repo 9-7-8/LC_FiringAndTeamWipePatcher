@@ -10,7 +10,7 @@ using Unity.Netcode;
 namespace FiringTeamWipePatcher
 {
     /// <summary>Messages between players. The host decides everything, and guests only follow. Some mods' patches run on every
-    /// player's game, so guests need to know who the host put in charge.</summary>
+    /// player's game, so guests need to know which mod decides.</summary>
     internal static class Net
     {
         const string Prefix = "FiringTeamWipePatcher.", MChoices = Prefix + "Choices", MOptions = Prefix + "Options",
@@ -57,7 +57,7 @@ namespace FiringTeamWipePatcher
         });
 
         static Dictionary<When, string> Choices => Enum.GetValues(typeof(When)).Cast<When>()
-            .ToDictionary(w => w, w => Settings.Enabled.Value && Deciders.For(w).Count > 1 ? Deciders.InCharge(w).Owner : "");
+            .ToDictionary(w => w, w => Deciders.SwitchedTo(w)?.Owner ?? "");
 
         static void SendTo(ulong player)
         {
@@ -66,7 +66,7 @@ namespace FiringTeamWipePatcher
             Write(MOptions, Options.ForMenu(), player);
         }
 
-        /// <summary>Host only. Tells every guest who's in charge now, and what the menu shows.</summary>
+        /// <summary>Host only. Tells every guest which mod decides each event now, and what the menu shows.</summary>
         internal static void SendChoices()
         {
             if (!Settings.IsHost || Messages == null || Safety.Off != null) return;

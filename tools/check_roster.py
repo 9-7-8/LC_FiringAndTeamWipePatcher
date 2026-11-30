@@ -17,7 +17,12 @@ if len(sys.argv) < 4:
     sys.exit(__doc__)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 listing, config_dir, code_dirs = sys.argv[1], sys.argv[2], sys.argv[3:]
-STATUS = {'seen', 'read', 'failed', 'blocked'}
+STATUS = {'tested', 'seen', 'read', 'failed', 'blocked'}
+# anything else is a typo, and the mod would ignore it without saying so
+ALLOWED = {
+    'line': {'id', 'when', 'label', 'kind', 'choices', 'by'}, 'choice': {'id', 'text', 'by', 'normal_game'},
+    'entry': {'mod', 'status', 'text', 'value', 'unit', 'start', 'set', 'settings', 'and', 'also', 'fix', 'why'},
+    'setting': {'at', 'unit', 'label', 'note', 'live', 'rebuild'}, 'and': {'at', 'is', 'not', 'unit', 'text'}}
 problems, notes, counts = [], [], {'config': 0, 'code': 0}
 
 
@@ -41,6 +46,16 @@ def entries(line):
     return [(None, e) for e in line['by']]
 
 
+def only(kind, thing, spot):
+    for k in set(thing) - ALLOWED[kind]:
+        problems.append(f"{spot}: the mod doesn't use \"{k}\" here")
+    if thing.get('unit', 'percent') not in ('percent', 'fraction'):
+        problems.append(f"{spot}: unknown unit {thing['unit']!r}")
+
+
+for when in ('wipe', 'fired'):
+    if roster['normal_game'].get(when) not in ('read', 'seen', 'tested'):
+        problems.append(f'normal_game: {when} needs a status')
 ids = [x['id'] for x in lines]
 for i in {i for i in ids if ids.count(i) > 1}:
     problems.append(f'{i}: this ID is used twice')
@@ -48,6 +63,7 @@ choices = {}
 used = set()
 for line in lines:
     where = line['id']
+    only('line', line, where)
     if line['when'] not in ('wipe', 'fired') or not where.startswith(line['when'] + '.'):
         problems.append(f"{where}: 'when' doesn't match its ID")
     if line['kind'] not in ('choice', 'extras') or ('choices' in line) != (line['kind'] == 'choice'):
@@ -61,6 +77,7 @@ for line in lines:
         if sum(bool(c.get('normal_game')) for c in line['choices']) != 1:
             problems.append(f'{where}: exactly one choice has to be what the normal game does')
         for c in line['choices']:
+            only('choice', c, f"{where}.{c['id']}")
             if '{value}' in c['text'] and any(e['status'] != 'blocked' and 'value' not in e and 'why' not in e for e in c['by']):
                 problems.append(f"{where}.{c['id']}: {{value}} needs a setting, or a reason it can't have one")
     if not entries(line):
@@ -68,6 +85,15 @@ for line in lines:
     for choice, e in entries(line):
         spot = where + (f".{choice['id']}" if choice else '') + ' / ' + e['mod']
         used.add(e['mod'])
+        only('entry', e, spot)
+        for x in e.get('settings', []):
+            only('setting', x, spot)
+        for x in e.get('and', []):
+            only('and', x, spot)
+            if not x.get('text') or ('at' not in x and ({'is', 'not', 'unit'} & set(x) or '{value}' in x['text'])):
+                problems.append(f"{spot}: 'and' needs text, and 'at' if it depends on a setting")
+        if 'start' in e and 'value' not in e:
+            problems.append(f"{spot}: 'start' needs 'value'")
         if e['mod'] not in mods:
             problems.append(f"{spot}: that mod isn't in the list of mods")
         if e.get('status') not in STATUS:
@@ -88,6 +114,31 @@ for m in sorted(set(mods) - used):
 plugins = [m['plugin'] for m in mods.values()]
 for p in {p for p in plugins if plugins.count(p) > 1}:
     problems.append(f'{p}: two mods have this plugin ID')
+
+# the mod has to be able to tell a mod's choices apart from its settings
+for line in lines:
+    if line['kind'] == 'choice':
+        seen = {}
+        for c, e in entries(line):
+            if e['status'] == 'blocked':
+                continue
+            key = (e['mod'], json.dumps(e.get('set', {}), sort_keys=True))
+            if key in seen:
+                problems.append(f"{line['id']} / {e['mod']}: {seen[key]} and {c['id']} have the same settings")
+            seen[key] = c['id']
+
+# Deciders.cs has to use the same names, and have every mod with a choice that can be used
+with open(os.path.join(ROOT, 'src', 'FiringTeamWipePatcher', 'Deciders.cs'), encoding='utf8') as f:
+    deciders = {(w, m): o for w, o, m in re.findall(r'^ +(Died|Fired)\("([^"]+)", "([^"]+)",', f.read(), re.M)}
+if len(deciders) < 10:
+    problems.append('found too few mods in Deciders.cs: the code has changed, so this check needs updating')
+for (w, m), owner in deciders.items():
+    if m not in mods or mods[m].get('harmony', mods[m]['plugin']) != owner:
+        problems.append(f"Deciders.cs: {m} ({owner}) doesn't match the roster")
+for line in lines:
+    for c, e in entries(line):
+        if c and e['status'] in ('tested', 'seen') and ({'wipe': 'Died', 'fired': 'Fired'}[line['when']], e['mod']) not in deciders:
+            problems.append(f"{line['id']} / {e['mod']}: it isn't in Deciders.cs, so it can't be used")
 
 # fixes: the roster and Connections.cs have to list the same ones
 with open(os.path.join(ROOT, 'src', 'FiringTeamWipePatcher', 'Connections.cs'), encoding='utf8') as f:
@@ -230,6 +281,11 @@ for line in lines:
         spot = line['id'] + (f".{choice['id']}" if choice else '') + ' / ' + e['mod']
         for at, value in e.get('set', {}).items():
             check(spot, e['mod'], at, value)
+        for x in e.get('and', []):
+            if 'at' in x:
+                check(spot, e['mod'], x['at'], x.get('is', x.get('not')))
+        if 'start' in e:
+            check(spot, e['mod'], e['value'], e['start'])
         for s in e.get('settings', []):
             check(spot, e['mod'], s['at'])
         if 'value' in e:
@@ -240,7 +296,7 @@ for n in sorted(set(notes)):
 for p in problems:
     print('PROBLEM:', p)
 by_when = {w: sum(x['when'] == w for x in lines) for w in ('wipe', 'fired')}
-by_status = {s: sum(e['status'] == s for x in lines for _, e in entries(x)) for s in ('seen', 'read', 'failed', 'blocked')}
+by_status = {s: sum(e['status'] == s for x in lines for _, e in entries(x)) for s in ('tested', 'seen', 'read', 'failed', 'blocked')}
 print(f"{len(lines)} lines ({by_when['wipe']} team wipe, {by_when['fired']} fired), {sum(len(c) for c in choices.values())} choices, {len(mods)} mods. Entries: "
       + ', '.join(f'{n} {s}' for s, n in by_status.items()))
 print(f"setting names checked: {counts['config']} against real config files, {counts['code']} against code")

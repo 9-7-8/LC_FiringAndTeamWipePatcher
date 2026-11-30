@@ -47,7 +47,7 @@ namespace FiringTeamWipePatcher
 
         internal static void Bind(ConfigFile c)
         {
-            const string InCharge = "Which supported mod is in charge, by its Harmony name. The terminal sets this. If it's empty, or that mod isn't installed, the supported mod meant to keep the most is in charge.";
+            const string InCharge = "The terminal sets this when you choose what happens. It's the Harmony name of the mod that decides, or \"normal game\". If it's empty, or that mod can't be used, it's the supported mod meant to keep the most.";
             Enabled = c.Bind("General", "Enabled", true, "Switch off conflicting patches while the game is running. Turning this off puts them back.");
             Died = c.Bind("In charge", "WhenEveryoneDies", "", InCharge);
             Fired = c.Bind("In charge", "WhenFired", "", InCharge);

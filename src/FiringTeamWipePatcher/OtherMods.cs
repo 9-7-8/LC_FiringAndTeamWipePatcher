@@ -12,19 +12,12 @@ using Newtonsoft.Json;
 
 namespace FiringTeamWipePatcher
 {
-    /// <summary>A setting whose mod we've read, so we know when it's used.</summary>
-    internal class KnownSetting
-    {
-        public string Guid, Key;
-        /// <summary>Methods that the mod's transpilers change using this setting. They have to be rebuilt to notice a new value.</summary>
-        public (Type type, string method)[] Rebuild = new (Type, string)[0];
-    }
-
     internal class Found
     {
         public PluginInfo Mod;
         public ConfigEntryBase Entry;
-        public KnownSetting Known;
+        /// <summary>From the roster, or null if it isn't there.</summary>
+        public RosterSetting Known;
         /// <summary>Includes the file, because a mod can have several files with the same setting names.</summary>
         public string Id => Mod.Metadata.GUID + "|" + Path.GetFileName(Entry.ConfigFile.ConfigFilePath) + "|" + Entry.Definition.Section + "|" + Entry.Definition.Key;
     }
@@ -35,28 +28,64 @@ namespace FiringTeamWipePatcher
     {
         const string RnD = "nine78.companyrnd";
 
-        /// <summary>From reading each mod's code (2026-11-30), these are used when the event happens, unless they need rebuilding.
-        /// Company R&D's KeepCosmetics isn't here because the mod never reads it.</summary>
-        internal static readonly KnownSetting[] Known =
+        /// <summary>Null if it couldn't be read. Then, this mod is off.</summary>
+        internal static Roster Roster;
+
+        internal static void LoadRoster()
         {
-            new KnownSetting { Guid = RnD, Key = "KeepUpgrades" },
-            new KnownSetting { Guid = RnD, Key = "KeepGear" },
-            new KnownSetting { Guid = RnD, Key = "KeepScrap" },
-            new KnownSetting { Guid = RnD, Key = "ResearchInProgress" },
-            new KnownSetting { Guid = "com.malco.lethalcompany.moreshipupgrades", Key = "Keep upgrades after quota failure" },
-            new KnownSetting { Guid = "ScienceBird.ScienceBirdTweaks", Key = "Keep Worthless Scrap" },
-            // these storage mods have their own lists, so they're shown but never switched off
-            new KnownSetting { Guid = "ShipInventory", Key = "ChuteSafe" },
-            new KnownSetting { Guid = "ShipInventory", Key = "KeepRate" },
-            new KnownSetting { Guid = "ShipInventory", Key = "PersistThroughFire" },
-            new KnownSetting { Guid = "org.lethalcompanymodding.shipinventoryupdated", Key = "ClearOnWipe" },
-            new KnownSetting { Guid = "zigzag.SelfSortingStorage", Key = "Prevent memory reset on death" },
-            new KnownSetting
+            using (var stream = typeof(OtherMods).Assembly.GetManifestResourceStream("roster.json") ?? throw new FileNotFoundException("roster.json isn't in the DLL"))
+            using (var reader = new StreamReader(stream))
+                Roster = Roster.Read(reader.ReadToEnd());
+        }
+
+        static readonly Dictionary<string, List<ConfigEntryBase>> cache = new Dictionary<string, List<ConfigEntryBase>>();
+
+        /// <summary>Mods can add settings at any time, so look again each time the menu is built.</summary>
+        internal static void LookAgain() => cache.Clear();
+
+        static List<ConfigEntryBase> EntriesOf(PluginInfo mod)
+        {
+            if (!cache.TryGetValue(mod.Metadata.GUID, out var entries))
+                cache[mod.Metadata.GUID] = entries = FilesOf(mod.Instance).SelectMany(Entries).ToList();
+            return entries;
+        }
+
+        /// <summary>A mod from the roster, if it's installed and has started.</summary>
+        internal static PluginInfo Installed(string mod) =>
+            Chainloader.PluginInfos.TryGetValue(Roster.Mods[mod].Plugin, out var info) && !(info.Instance is null) ? info : null;
+
+        static bool IsAt(ConfigEntryBase e, string at)
+        {
+            var parts = at.Split('|'); // "?" means the section isn't known
+            return e.Definition.Key == parts[1] && (parts[0] == "?" || e.Definition.Section == parts[0]);
+        }
+
+        /// <summary>A roster mod's setting, or null unless there's exactly one match.</summary>
+        internal static Found Setting(string mod, string at)
+        {
+            var info = Installed(mod);
+            var found = info == null ? new List<ConfigEntryBase>() : EntriesOf(info).Where(e => IsAt(e, at)).ToList();
+            return found.Count == 1 ? new Found { Mod = info, Entry = found[0], Known = KnownAt(info, found[0]) } : null;
+        }
+
+        static RosterSetting KnownAt(PluginInfo mod, ConfigEntryBase entry) => Roster.Lines.SelectMany(l => l.Entries)
+            .Where(e => Roster.Mods[e.Mod].Plugin == mod.Metadata.GUID).SelectMany(e => e.Settings).FirstOrDefault(s => IsAt(entry, s.At));
+
+        /// <summary>The value as this setting would write it, or null if it can't be that.</summary>
+        internal static string Tidy(ConfigEntryBase entry, string value)
+        {
+            try
             {
-                Guid = "ShaosilGaming.GeneralImprovements", Key = "SaveShipFurniturePlaces",
-                Rebuild = new[] { (typeof(GameNetworkManager), "ResetSavedGameValues"), (typeof(StartOfRound), "ResetShipFurniture") },
-            },
-        };
+                object real = TomlTypeConverter.ConvertToValue(value, entry.SettingType);
+                var limits = entry.Description?.AcceptableValues;
+                return real == null || (limits != null && !limits.IsValid(real)) ? null : TomlTypeConverter.ConvertToString(real, entry.SettingType);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning($"{entry.Definition} can't be \"{value}\": {e.Message}");
+                return null;
+            }
+        }
 
         // "Fired" by itself would also match things like "shells fired per burst"
         static readonly Regex AboutLosing = new Regex(
@@ -127,12 +156,12 @@ namespace FiringTeamWipePatcher
             foreach (var mod in Chainloader.PluginInfos.Values)
             {
                 if (mod.Instance is null || mod.Metadata.GUID == Plugin.Guid) continue;
-                var entries = FilesOf(mod.Instance).SelectMany(Entries).ToList();
+                var entries = EntriesOf(mod);
                 bool all = patching.Contains(mod.Metadata.GUID) && entries.Count <= FewSettings;
                 foreach (var e in entries)
                 {
                     if (mod.Metadata.GUID == RnD && e.Definition.Key == "KeepCosmetics") continue;
-                    var known = Known.FirstOrDefault(k => k.Guid == mod.Metadata.GUID && k.Key == e.Definition.Key);
+                    var known = KnownAt(mod, e);
                     if (known != null || all || AboutLosing.IsMatch($"{e.Definition.Section}\n{e.Definition.Key}\n{e.Description?.Description}"))
                         found.Add(new Found { Mod = mod, Entry = e, Known = known });
                 }
@@ -165,7 +194,7 @@ namespace FiringTeamWipePatcher
 
             string problem = null;
             if (found.Known != null)
-                foreach (var (type, method) in found.Known.Rebuild) problem = Refresh(type, method) ?? problem;
+                foreach (string at in found.Known.Rebuild) problem = Refresh(at) ?? problem;
             Plugin.Log.LogInfo($"{found.Id}: {before} -> {value}{(problem == null ? "" : $", but {problem}")}");
             return problem;
         }
@@ -203,24 +232,26 @@ namespace FiringTeamWipePatcher
         /// <summary>Makes other mods' transpilers on a method run again, so they read their settings again. When a method's
         /// patches change, HarmonyX rebuilds it from the game's original code and runs every transpiler on it. Adding and
         /// removing an empty patch is enough. It can't add a patch that a mod decided not to add at startup.</summary>
-        static string Refresh(Type type, string name)
+        static string Refresh(string at)
         {
-            MethodBase method = AccessTools.Method(type, name);
-            if (method == null) return $"{type.Name}.{name} doesn't exist any more";
+            string name = at.Replace('|', '.');
+            var type = typeof(StartOfRound).Assembly.GetType(at.Split('|')[0]);
+            MethodBase method = type == null ? null : AccessTools.Method(type, at.Split('|')[1]);
+            if (method == null) return $"{name} doesn't exist any more";
             var empty = AccessTools.Method(typeof(OtherMods), nameof(Empty));
             var harmony = new Harmony(Plugin.Guid + ".refresh");
             string problem = null;
             try { harmony.Patch(method, prefix: new HarmonyMethod(empty)); }
             catch (Exception e)
             {
-                Plugin.Log.LogError($"Couldn't rebuild {type.Name}.{name}: {e}");
-                problem = $"{type.Name}.{name} couldn't be rebuilt, so the game needs a restart";
+                Plugin.Log.LogError($"Couldn't rebuild {name}: {e}");
+                problem = $"{name} couldn't be rebuilt, so the game needs a restart";
             }
             try { harmony.Unpatch(method, empty); }
             catch (Exception e)
             {
-                Plugin.Log.LogError($"Couldn't remove the empty patch from {type.Name}.{name}: {e}");
-                problem = problem ?? $"{type.Name}.{name} wasn't rebuilt properly, so the game needs a restart";
+                Plugin.Log.LogError($"Couldn't remove the empty patch from {name}: {e}");
+                problem = problem ?? $"{name} wasn't rebuilt properly, so the game needs a restart";
             }
             return problem;
         }

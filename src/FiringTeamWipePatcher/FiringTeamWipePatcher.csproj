@@ -14,6 +14,9 @@
     <Profile>$(APPDATA)\Thunderstore Mod Manager\DataFolder\LethalCompany\profiles\HomeBase-dev</Profile>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="roster.json" LogicalName="roster.json" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.2" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>

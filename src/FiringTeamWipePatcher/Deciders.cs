@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using BepInEx;
 using HarmonyLib;
 
 namespace FiringTeamWipePatcher
@@ -11,16 +12,17 @@ namespace FiringTeamWipePatcher
     {
         /// <summary>The name it gives Harmony. This often isn't its plugin ID.</summary>
         public string Owner, Name;
+        /// <summary>Its name in the roster, which says what it does.</summary>
+        public string Mod;
         public When When;
         /// <summary>The methods whose patches decide what's lost. It must patch all of them, or it's a version we don't know.</summary>
         public MethodBase[] Methods;
-        /// <summary>It has passed a game test as the mod in charge, with the other mods installed. Until then, it isn't supported, and its patches are left alone.</summary>
-        public bool Tested;
     }
 
-    /// <summary>Picks which mod is in charge of each event, and switches off the other mods' patches for it. They can be put
-    /// back without a restart. If fewer than two supported mods can decide an event, nothing changes for it. The mods for team
-    /// deaths and for being fired patch different methods, so each event can have its own mod in charge.</summary>
+    /// <summary>Uses one mod to decide each event, and switches off the other mods' patches for it. They can be put back without
+    /// a restart. The terminal picks by what happens, and the planner works out which mod that needs. Until someone picks,
+    /// nothing changes for an event unless at least two supported mods can decide it. The mods for team deaths and for being
+    /// fired patch different methods, so each event can use its own mod.</summary>
     internal static class Deciders
     {
         internal static readonly MethodBase
@@ -32,30 +34,33 @@ namespace FiringTeamWipePatcher
             Unlockables = AccessTools.Method(typeof(GameNetworkManager), "ResetUnlockablesListValues"),
             DeleteKey = AccessTools.Method(typeof(ES3), "DeleteKey", new[] { typeof(string), typeof(string) });
 
-        static Decider Died(string owner, string name) => new Decider { Owner = owner, Name = name, When = When.EveryoneDied, Methods = new[] { EndOfRound } };
-        static Decider Fired(string owner, string name, params MethodBase[] methods) => new Decider { Owner = owner, Name = name, When = When.Fired, Methods = methods };
+        static Decider Died(string owner, string mod, string name) => new Decider { Owner = owner, Mod = mod, Name = name, When = When.EveryoneDied, Methods = new[] { EndOfRound } };
+        static Decider Fired(string owner, string mod, string name, params MethodBase[] methods) => new Decider { Owner = owner, Mod = mod, Name = name, When = When.Fired, Methods = methods };
 
         /// <summary>For each event, the mods meant to keep the most are first, going by their default settings. Before adding one
-        /// here, read its patches. Before marking one as tested, test it in the game.
+        /// here, read its patches and add it to the roster. Before marking one of its choices as tested, test it in the game.
         /// Left out: SaveShipItemsOnDeath (it might write to the wrong place in the game's memory), PersistentPurchases (it breaks
         /// ResetSavedGameValues at startup), Bob123's mods (they call a game method that's gone), and LethalUtilities
         /// (if it's set to lose nothing, it tells the game that nobody died and never changes that back).</summary>
         internal static readonly Decider[] All =
         {
-            Died("com.github.raspberryprogramming.NoDeathDespawn", "NoDeathDespawn"),
-            Died("KeepScrap", "KeepScrap (Dammsugare)"),
-            Died("LCNoPropsLost", "LCNoPropsLost"),
-            Died("Jacobmpp.DontLoseAllScrap", "DontLoseAllScrap"),
-            Died("Exund.ConfigurableWipe", "ConfigurableWipe"), // its keep chances are 100% by default
-            Died("ascendtv.lethal.ScrapLossBalancer", "ScrapLossBalancer"),
-            Died("LethalCompany.MrHydralisk.SaveOurLoot", "Save Our Loot"),
-            Died("butterystancakes.lethalcompany.safesoloscrap", "Safe Solo Scrap"),
-            Died("PreventLoosingScrap", "PreventLoosingScrap"), // these two save no scrap by default
-            Died("mom.llama.enhancer", "Lethal Company Enhancer"),
-            Fired("PixL.KeepFurniture", "KeepFurniture (PixL)", Furniture, Unlockables, DeleteKey),
-            Fired("PersistentPurchasesRewritten", "PersistentPurchasesRewritten", FiredSequence, ResetShip),
-            Fired("butterystancakes.lethalcompany.keepunlocks", "KeepUnlocks", SavedValues, ResetShip),
+            Died("com.github.raspberryprogramming.NoDeathDespawn", "NoDeathDespawn", "NoDeathDespawn"),
+            Died("KeepScrap", "KeepScrap", "KeepScrap (Dammsugare)"),
+            Died("LCNoPropsLost", "LCNoPropsLost", "LCNoPropsLost"),
+            Died("Jacobmpp.DontLoseAllScrap", "DontLoseAllScrap", "DontLoseAllScrap"),
+            Died("Exund.ConfigurableWipe", "ConfigurableWipe", "ConfigurableWipe"), // its keep chances are 100% by default
+            Died("ascendtv.lethal.ScrapLossBalancer", "ScrapLossBalancer", "ScrapLossBalancer"),
+            Died("LethalCompany.MrHydralisk.SaveOurLoot", "SaveOurLoot", "Save Our Loot"),
+            Died("butterystancakes.lethalcompany.safesoloscrap", "SafeSoloScrap", "Safe Solo Scrap"),
+            Died("PreventLoosingScrap", "PreventLoosingScrap", "PreventLoosingScrap"), // these two save no scrap by default
+            Died("mom.llama.enhancer", "Enhancer", "Lethal Company Enhancer"),
+            Fired("PixL.KeepFurniture", "KeepFurniture", "KeepFurniture (PixL)", Furniture, Unlockables, DeleteKey),
+            Fired("PersistentPurchasesRewritten", "PersistentPurchasesRewritten", "PersistentPurchasesRewritten", FiredSequence, ResetShip),
+            Fired("butterystancakes.lethalcompany.keepunlocks", "KeepUnlocks", "KeepUnlocks", SavedValues, ResetShip),
         };
+
+        /// <summary>Not a mod: every supported mod is switched off for this event, so the normal game decides.</summary>
+        internal static readonly Decider NormalGame = new Decider { Owner = "normal game", Name = "the normal game", Methods = new MethodBase[0] };
 
         internal enum Kind { Prefix, Postfix, Transpiler, Finalizer }
 
@@ -88,22 +93,50 @@ namespace FiringTeamWipePatcher
         /// <summary>At least one of its patches is there, or we've switched it off.</summary>
         internal static bool Installed(Decider d) => d.Methods.Any(m => Has(d, m));
 
-        /// <summary>It's installed, it has every patch we expect, none of them have failed to switch, and it has been tested.</summary>
-        internal static bool Supported(Decider d) => (d.Tested || SelfTest.Wanted)
-            && d.Methods.All(m => Has(d, m)) && !failed.Any(f => f.owner == d.Owner);
+        /// <summary>Only tested choices can be used. A game test can also use ones that haven't passed yet.</summary>
+        internal static bool Ready(string status) => status == "tested" || (SelfTest.Wanted && (status == "seen" || status == "read"));
+
+        /// <summary>"wipe" or "fired", as the roster says it.</summary>
+        internal static string InRoster(When when) => when == When.Fired ? "fired" : "wipe";
+
+        /// <summary>It's installed, it has every patch we expect, none of them have failed to switch, and at least one of its
+        /// choices is ready. Only supported mods are ever switched off.</summary>
+        internal static bool Supported(Decider d) => d.Methods.All(m => Has(d, m)) && !failed.Any(f => f.owner == d.Owner) && OtherMods.Roster != null
+            && OtherMods.Roster.Lines.Any(l => l.IsChoice && l.When == InRoster(d.When) && l.Entries.Any(e => e.Mod == d.Mod && Ready(e.Status)));
 
         internal static List<Decider> For(When when) => All.Where(d => d.When == when && Supported(d)).ToList();
 
-        /// <summary>Which mod is in charge on this PC, or null if none of the supported ones can be.</summary>
+        /// <summary>The supported mods that can decide this event. A mod that another one breaks can't, unless we know how to connect them.</summary>
+        internal static List<Decider> Leaders(When when) => For(when).Where(Connections.CanWork).ToList();
+
+        internal static bool NormalReady(When when) => For(when).Count > 0 && Ready(OtherMods.Roster.NormalGame[InRoster(when)]);
+
+        /// <summary>What should decide this event on this PC, or null if there's nothing supported that can.</summary>
         internal static Decider InCharge(When when)
         {
-            var mods = For(when);
-            return mods.FirstOrDefault(d => d.Owner == Settings.InCharge(when).Value) ?? mods.FirstOrDefault();
+            string wanted = Settings.InCharge(when).Value;
+            if (wanted == NormalGame.Owner && NormalReady(when)) return NormalGame;
+            var mods = Leaders(when);
+            return mods.FirstOrDefault(d => d.Owner == wanted) ?? mods.FirstOrDefault();
         }
+
+        /// <summary>What this event is being switched to, or null if nothing needs switching.</summary>
+        internal static Decider SwitchedTo(When when)
+        {
+            var chosen = Settings.Enabled.Value ? InCharge(when) : null;
+            return chosen == NormalGame || For(when).Count > 1 ? chosen : null;
+        }
+
+        /// <summary>Every mod we know that has patches on for this event, even if it isn't supported. This uses Harmony's own list.</summary>
+        internal static List<Decider> On(When when) => All.Where(d => d.When == when && d.Methods.Any(m => PatchesOn(m).Any(p => p.patch.owner == d.Owner))).ToList();
+
+        /// <summary>The plugin this mod's patches come from, whether they're on or off.</summary>
+        internal static PluginInfo PluginOf(Decider d) => d.Methods.SelectMany(m => PatchesOn(m)).Select(p => p.patch)
+            .Concat(removed.Select(r => r.Patch)).Where(p => p.owner == d.Owner).Select(OtherMods.PluginOf).FirstOrDefault(p => p != null);
 
         internal static bool HasPatchesOff(Decider d) => removed.Any(r => r.Patch.owner == d.Owner);
 
-        /// <summary>Switches patches to match who's in charge. It's fine to call this more than once.</summary>
+        /// <summary>Switches patches to match what should decide each event. It's fine to call this more than once.</summary>
         internal static void Apply()
         {
             if (Safety.Off != null || Settings.Busy) return;
@@ -115,17 +148,12 @@ namespace FiringTeamWipePatcher
             foreach (When when in Enum.GetValues(typeof(When)))
             {
                 var mods = For(when);
-                string chosen = InCharge(when)?.Owner;
                 // with the host's choice, even a guest with only one of the others has to switch it off
-                bool switching = on && mods.Count > 1;
-                if (guest && on)
-                {
-                    FromHost.TryGetValue(when, out chosen);
-                    switching = !string.IsNullOrEmpty(chosen);
-                }
+                string chosen = !on ? null : !guest ? SwitchedTo(when)?.Owner : FromHost.TryGetValue(when, out string theirs) ? theirs : null;
+                bool switching = !string.IsNullOrEmpty(chosen);
                 // put patches back first. If that goes wrong, more than one mod might be in charge, but never none
                 foreach (var d in mods.Where(d => !switching || d.Owner == chosen)) PutBack(d);
-                if (switching && (guest || For(when).Any(d => d.Owner == chosen && !HasPatchesOff(d))))
+                if (switching && (guest || chosen == NormalGame.Owner || For(when).Any(d => d.Owner == chosen && !HasPatchesOff(d))))
                     foreach (var d in mods.Where(d => d.Owner != chosen)) TakeOut(d);
             }
             Connections.Apply(on && !guest);
@@ -140,7 +168,7 @@ namespace FiringTeamWipePatcher
                     {
                         new Harmony(d.Owner).Unpatch(method, patch.PatchMethod);
                         removed.Add(new Removed { Method = method, Patch = patch, Kind = kind });
-                        Plugin.Log.LogInfo($"{d.Name}: switched off its {kind} on {method.Name}, because another mod is in charge");
+                        Plugin.Log.LogInfo($"{d.Name}: switched off its {kind} on {method.Name}, because something else decides this");
                     }
                     catch (Exception e) { Fail(d, method, "switch off", kind, e); }
                 }
