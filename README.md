@@ -1,16 +1,16 @@
-# Severance Package
+# Firing & Team Wipe Patcher
 
 **A patch for modpacks, not a stand-alone mod.** Lethal Company has lots of mods that change what's kept or lost when
-**everyone dies** or **you're fired**, and they often conflict. Severance Package patches several of these mods so they work
+**everyone dies** or **you're fired**, and they often conflict. Firing & Team Wipe Patcher patches several of these mods so they work
 together, and puts their settings in one place: the ship's terminal.
 
 **It's meant to do nothing on its own.** You need to install it alongside other mods that change what happens when everyone
-dies or you're fired. They do the work, and Severance Package keeps them from getting in each other's way.
+dies or you're fired. They do the work, and Firing & Team Wipe Patcher keeps them from getting in each other's way.
 
 > **This isn't released or ready to use.** Testing has only just started, and some of this may not work yet. It could delete
 > items or furniture from a save. It also changes other mods' settings (see below).
 >
-> **The current code doesn't match this plan yet.** It still has its own rules for what's kept and lost, and uses them even
+> **The current code still uses the old name, Severance Package, and doesn't match this plan yet.** It still has its own rules for what's kept and lost, and uses them even
 > without any other mods. By default, they keep everything.
 
 ## It doesn't replace other mods
@@ -40,7 +40,7 @@ otherwise.** It doesn't mean that a mod was tested by itself, or with other play
 ### Settings it changes
 It backs up each config file first.
 
-| Mod | What Severance Package does | Tested in the game? |
+| Mod | What Firing & Team Wipe Patcher does | Tested in the game? |
 |---|---|---|
 | [Company R&D](https://thunderstore.io/c/lethal-company/p/9_7_8/CompanyRnD/) | Lets you choose what happens to research, gear effects and stored items when you're fired | Not yet |
 | [Pegasus in a Jar](https://thunderstore.io/c/lethal-company/p/9_7_8/PegasusInAJar/) | Nothing directly. With Company R&D, pegasi left at the Company follow its stored items setting | Not yet |
@@ -70,21 +70,21 @@ mod is left alone.
 | [LethalCompanyKeepScrap](https://thunderstore.io/c/lethal-company/p/Bob123/LethalCompanyKeepScrap/) by Bob123 (deprecated) | Keeps scrap after a team death | Not yet |
 | [SaveShipItemsOnDeath](https://thunderstore.io/c/lethal-company/p/Kirpichyov/SaveShipItemsOnDeath/) | Keeps scrap after a team death, but lowers its value | No. It might write to the wrong place in the game's memory, so it hasn't been run |
 
-- **PersistentPurchases** breaks part of the game's code at startup, even without Severance Package's rules. Until you
+- **PersistentPurchases** breaks part of the game's code at startup, even without Firing & Team Wipe Patcher's rules. Until you
   restart the game without it, some patches on that code can't be changed. We suggest removing it. If any patches can't be
   switched off, the terminal lists them.
 - **BepInEx can only load one of these three:** Dammsugare's KeepScrap, and Bob123's Keep Scrap and LethalCompanyKeepScrap.
   They all use the same plugin ID.
 
 ### Other mods it works with
-| Mod | What Severance Package does | Tested in the game? |
+| Mod | What Firing & Team Wipe Patcher does | Tested in the game? |
 |---|---|---|
 | [Scrap Insurance](https://thunderstore.io/c/lethal-company/p/WhiteSpike/Scrap_Insurance/) | If you've bought insurance, it can still save scrap after a team death | Installed in the tests, but insurance wasn't bought |
 | [Buttery Fixes](https://thunderstore.io/c/lethal-company/p/ButteryStancakes/ButteryFixes/) | Can stop it from removing a Cruiser you're keeping, or kept items inside it, when you're fired | Installed in the tests, but there wasn't a Cruiser |
 
 ### Not supported yet
 - [CupboardWipeProtection](https://thunderstore.io/c/lethal-company/p/TheWilczur/CupboardWipeProtection/): its code has been
-  partly read, but it hasn't been tested with Severance Package.
+  partly read, but it hasn't been tested with Firing & Team Wipe Patcher.
 
 If you use another mod that changes what's lost, the terminal might list its settings or patches. That doesn't mean it's
 supported. Some mods can't be found or switched off, such as ones that delete items in an unusual way or add things back later.
