@@ -65,7 +65,7 @@ namespace SeverancePackage
 
         internal static ConfigEntryBase Find(KnownSetting k)
         {
-            if (!Chainloader.PluginInfos.TryGetValue(k.Guid, out var info) || info.Instance == null) return null;
+            if (!Chainloader.PluginInfos.TryGetValue(k.Guid, out var info) || info.Instance is null) return null; // see Discover
             var found = Entries(info.Instance.Config).Where(e => e.Definition.Key == k.Key).ToList();
             if (found.Count == 1) return found[0];
             // the mod may have renamed it. Never guess which one it is
@@ -168,7 +168,9 @@ namespace SeverancePackage
             var found = new List<(PluginInfo, ConfigEntryBase)>();
             foreach (var info in Chainloader.PluginInfos.Values)
             {
-                if (info.Instance == null || info.Metadata.GUID == Plugin.Guid) continue;
+                // Never "== null" here. The game destroys the object that plugins are on (unless BepInEx hides it), so Unity
+                // says they're all null. Their code and settings still work
+                if (info.Instance is null || info.Metadata.GUID == Plugin.Guid) continue;
                 foreach (var e in Entries(info.Instance.Config))
                 {
                     if (known.Contains(info.Metadata.GUID + "|" + e.Definition.Key)) continue;

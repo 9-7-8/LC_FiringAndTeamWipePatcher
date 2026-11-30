@@ -95,8 +95,10 @@ namespace SeverancePackage
         {
             string off = string.Join("\n", Conflicts.SwitchedOff.Select(o => "- " + o));
             string unknown = string.Join("\n", Conflicts.NotKnown().GroupBy(n => n.owner).Take(8).Select(g => "- " + g.Key));
+            string failed = string.Join("\n", Conflicts.Failed.Select(f => $"- {f.owner} ({f.method})"));
             Show("Mods that conflict",
-                (off == "" ? "No conflicting patches are switched off." : "Conflicting patches are switched off in:\n" + off)
+                (failed == "" ? "" : "These couldn't be switched off, and may still be running:\n" + failed + "\n\n")
+                + (off == "" ? "No conflicting patches are switched off." : "Conflicting patches are switched off in:\n" + off)
                 + (unknown == "" ? "" : "\n\nThese also change the same game code. They might not conflict:\n" + unknown),
                 new List<CursorElement> { Line("Back", Main) });
         }

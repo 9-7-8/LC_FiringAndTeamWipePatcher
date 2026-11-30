@@ -258,6 +258,36 @@ namespace SeverancePackage
                 Enum.GetValues(typeof(Kind)).Cast<Kind>().All(k => (int)Rules.Chance(false, k).DefaultValue == 0 && (int)Rules.Chance(true, k).DefaultValue == 0) ? null : "it isn't");
             Note("patches switched off in: " + string.Join(", ", Conflicts.SwitchedOff));
 
+            // Run 2 (2026-11-30) passed even though no settings had changed and two patches couldn't be switched off
+            var known = new[] { ("butterystancakes.lethalcompany.keepunlocks", "ResetSavedGameValues"), ("PersistentPurchases", "ResetSavedGameValues") };
+            foreach (var (owner, method) in Conflicts.Failed) Note($"couldn't switch off: {owner} on {method}");
+            Check("nothing failed to switch off, except the two patches PersistentPurchases is known to block", () =>
+            {
+                bool broken = BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("PersistentPurchases");
+                var others = Conflicts.Failed.Where(f => !broken || !known.Contains(f)).ToList();
+                return others.Count == 0 ? null : string.Join(", ", others);
+            });
+            var installed = OtherMods.Known.Where(k => BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey(k.Guid)).ToList();
+            Check("settings to check in all 6 supported mods", () => installed.Select(k => k.Guid).Distinct().Count() == 6 ? null
+                : string.Join(", ", installed.Select(k => k.Guid).Distinct()));
+            foreach (var k in installed)
+                Check($"{k.Id} is {k.Default}", () => { var e = OtherMods.Find(k); return e == null ? "it wasn't found" : e.GetSerializedValue() == k.Default ? null : "it's " + e.GetSerializedValue(); });
+            Check("the settings that changed were backed up first", () =>
+            {
+                var saved = OtherMods.Originals();
+                var missing = installed.Where(k => OtherMods.Find(k) is var e && e != null && !Equals(e.BoxedValue, e.DefaultValue) && !saved.ContainsKey(k.Id)).ToList();
+                return saved.Count == 0 ? "nothing was backed up" : missing.Count > 0 ? string.Join(", ", missing.Select(k => k.Id)) : null;
+            });
+            foreach (var s in OtherMods.Originals()) Note($"backed up: {s.Key} was {s.Value}");
+            var found = OtherMods.Discover();
+            foreach (var (mod, entry) in found) Note($"found by its wording: {mod.Metadata.Name}: {entry.Definition.Key} = {entry.GetSerializedValue()}");
+            Check("it finds other mods' settings, such as KeepUnlocks' or LethalWashing's", () => found.Count > 0 ? null : "none");
+            Check("the menu shows Company R&D's and LGU's settings", () =>
+            {
+                var labels = Options.ForMenu().Where(o => o.Section == Options.Others).Select(o => o.Label).ToList();
+                return labels.Any(l => l.StartsWith("Company R&D")) && labels.Any(l => l.StartsWith("Lategame")) ? null : string.Join(", ", labels);
+            });
+
             // ---- everyone dies
             Change(false, "0", "0");
             yield return Stock(10);

@@ -46,6 +46,12 @@ namespace SeverancePackage
         class Removed { public MethodBase Method; public Patch Patch; public Type Type; }
 
         static readonly List<Removed> removed = new List<Removed>();
+        static readonly HashSet<(string owner, string method)> failed = new HashSet<(string, string)>();
+
+        /// <summary>Patches that couldn't be switched off, so they may still be running. Harmony doesn't list them afterwards,
+        /// so they can't be tried again or put back until the game restarts. One known cause is PersistentPurchases: its patch
+        /// breaks ResetSavedGameValues at startup, and after that, patches on that method can't be changed.</summary>
+        internal static IEnumerable<(string owner, string method)> Failed => failed;
 
         static IEnumerable<(Patch patch, Type type)> PatchesOn(MethodBase method)
         {
@@ -74,7 +80,11 @@ namespace SeverancePackage
                             removed.Add(new Removed { Method = method, Patch = patch, Type = type });
                             Plugin.Log.LogInfo($"{known.Key}: switched off its {type} on {method.Name}, because it conflicts with these rules");
                         }
-                        catch (Exception e) { Plugin.Log.LogError($"{known.Key}: couldn't switch off its {type} on {method.Name}: {e}"); }
+                        catch (Exception e)
+                        {
+                            failed.Add((known.Key, method.Name));
+                            Plugin.Log.LogError($"{known.Key}: couldn't switch off its {type} on {method.Name}, so it may still be running: {e}");
+                        }
                     }
         }
 
