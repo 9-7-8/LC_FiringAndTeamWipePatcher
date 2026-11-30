@@ -1,0 +1,225 @@
+"""Checks roster.json, so a wrong name can't hide a line or change the wrong setting. Run it after every change to the roster.
+
+    python -I tools/check_roster.py <Thunderstore list .json> <folder of config files> <folders of decompiled mods...>
+
+1. The structure: IDs aren't used twice, every mod and line it mentions exists, and every entry has what it needs.
+2. Every mod's page is on Thunderstore, and its plugin ID and Harmony name are in its own code or config file.
+3. Every setting it uses is in that mod's real config file, with a value it can be set to. If there's no config file, the
+   setting's name (and section, if it's known) has to be text in that mod's own code. "?" means the section isn't known yet.
+It doesn't check what a setting does. Only reading the code and testing it in the game can do that."""
+import json
+import os
+import re
+import sys
+
+sys.stdout.reconfigure(encoding='utf8')
+if len(sys.argv) < 4:
+    sys.exit(__doc__)
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+listing, config_dir, code_dirs = sys.argv[1], sys.argv[2], sys.argv[3:]
+STATUS = {'seen', 'read', 'failed', 'blocked'}
+problems, notes, counts = [], [], {'config': 0, 'code': 0}
+
+
+def no_repeats(pairs):
+    keys = [k for k, _ in pairs]
+    for k in {k for k in keys if keys.count(k) > 1}:
+        problems.append(f'"{k}" is written twice in one place, so the first one is ignored')
+    return dict(pairs)
+
+
+with open(os.path.join(ROOT, 'src', 'FiringTeamWipePatcher', 'roster.json'), encoding='utf8') as f:
+    roster = json.load(f, object_pairs_hook=no_repeats)
+mods, lines = roster['mods'], roster['lines']
+
+
+# ---------------- 1. structure
+def entries(line):
+    """Every (choice or None, entry) on a line."""
+    if line['kind'] == 'choice':
+        return [(c, e) for c in line['choices'] for e in c['by']]
+    return [(None, e) for e in line['by']]
+
+
+ids = [x['id'] for x in lines]
+for i in {i for i in ids if ids.count(i) > 1}:
+    problems.append(f'{i}: this ID is used twice')
+choices = {}
+used = set()
+for line in lines:
+    where = line['id']
+    if line['when'] not in ('wipe', 'fired') or not where.startswith(line['when'] + '.'):
+        problems.append(f"{where}: 'when' doesn't match its ID")
+    if line['kind'] not in ('choice', 'extras') or ('choices' in line) != (line['kind'] == 'choice'):
+        problems.append(f"{where}: its kind doesn't match what's in it")
+        continue
+    if line['kind'] == 'choice':
+        names = [c['id'] for c in line['choices']]
+        choices[where] = set(names)
+        if len(names) != len(set(names)):
+            problems.append(f'{where}: a choice ID is used twice')
+        if sum(bool(c.get('normal_game')) for c in line['choices']) != 1:
+            problems.append(f'{where}: exactly one choice has to be what the normal game does')
+        for c in line['choices']:
+            if '{value}' in c['text'] and any(e['status'] != 'blocked' and 'value' not in e and 'why' not in e for e in c['by']):
+                problems.append(f"{where}.{c['id']}: {{value}} needs a setting, or a reason it can't have one")
+    if not entries(line):
+        problems.append(f'{where}: no mod affects it, so it would never be shown')
+    for choice, e in entries(line):
+        spot = where + (f".{choice['id']}" if choice else '') + ' / ' + e['mod']
+        used.add(e['mod'])
+        if e['mod'] not in mods:
+            problems.append(f"{spot}: that mod isn't in the list of mods")
+        if e.get('status') not in STATUS:
+            problems.append(f"{spot}: unknown status {e.get('status')!r}")
+        if e.get('status') in ('failed', 'blocked') and not e.get('why'):
+            problems.append(f"{spot}: it has to say why it's {e['status']}")
+for line in lines:
+    for choice, e in entries(line):
+        for other, value in e.get('also', {}).items():
+            if value not in choices.get(other, set()) or other == line['id']:
+                problems.append(f"{line['id']} / {e['mod']}: it says it also affects {other} = {value}, which isn't another line's choice")
+            # if one choice also sets another line, that line has to say so too
+            elif not any(x['mod'] == e['mod'] and line['id'] in x.get('also', {}) and c['id'] == value
+                         for o in lines if o['id'] == other for c, x in entries(o) if c):
+                problems.append(f"{line['id']} / {e['mod']}: {other} doesn't say it affects {line['id']} too")
+for m in sorted(set(mods) - used):
+    problems.append(f"{m}: it's in the list of mods, but no line uses it")
+plugins = [m['plugin'] for m in mods.values()]
+for p in {p for p in plugins if plugins.count(p) > 1}:
+    problems.append(f'{p}: two mods have this plugin ID')
+
+# ---------------- 2. names and pages
+with open(listing, encoding='utf8') as f:
+    pages = {p['package_url'].split('/p/')[1].strip('/') for p in json.load(f)}
+
+
+def read(path):
+    with open(path, encoding='utf8', errors='replace') as f:
+        return f.read()
+
+
+configs = {}
+for root, dirs, names in os.walk(config_dir):
+    dirs[:] = [d for d in dirs if 'backups' not in d.lower()]
+    for n in names:
+        if n.lower().endswith('.cfg'):
+            configs[n[:-4].lower()] = os.path.join(root, n)
+
+code = {}
+for d in code_dirs:
+    for n in os.listdir(d):
+        if n.endswith('.cs'):
+            text = read(os.path.join(d, n))
+            for guid in set(re.findall(r'BepInPlugin\("([^"]+)"', text)):
+                code.setdefault(guid, []).append((n[:-3], text))
+
+
+def code_for(m):
+    """The mod's own code. Some mods share a plugin ID, so its Thunderstore name decides if there's more than one."""
+    found = code.get(m['plugin'], [])
+    want = m['page'].replace('/', '-').lower()
+    return [t for n, t in found if n.lower() == want] if len(found) > 1 else [t for _, t in found]
+
+
+for name, m in mods.items():
+    if m['page'] not in pages:
+        problems.append(f"{name}: {m['page']} isn't on Thunderstore")
+    has_config = m['plugin'].lower() in configs
+    texts = code_for(m)
+    if not has_config and not texts:
+        problems.append(f"{name}: no config file or code with the plugin ID {m['plugin']}")
+    if 'harmony' in m and not any(f'"{m["harmony"]}"' in t for t in texts):
+        problems.append(f"{name}: its Harmony name {m['harmony']} isn't in its code")
+
+
+# ---------------- 3. settings
+def settings(path):
+    section, kind, allowed, out = '', '', '', {}
+    for line in read(path).splitlines():
+        line = line.strip()
+        if m := re.match(r'\[(.+)\]$', line):
+            section = m.group(1)
+        elif line.startswith('# Setting type:'):
+            kind = line.split(':', 1)[1].strip()
+        elif line.startswith('# Acceptable value'):
+            allowed = line.split(':', 1)[1].strip()
+        elif not line.startswith('#') and ' =' in line:
+            out[(section, line.partition(' =')[0].strip())] = (kind, allowed)
+            kind = allowed = ''
+    return out
+
+
+def can_be(value, kind, allowed):
+    if kind == 'Boolean':
+        return value in ('true', 'false')
+    if kind in ('Int32', 'Single', 'Double'):
+        try:
+            n = float(value)
+        except ValueError:
+            return False
+        if kind == 'Int32' and n != int(n):
+            return False
+        limits = re.match(r'From (\S+) to (\S+)', allowed)
+        return not limits or float(limits.group(1)) <= n <= float(limits.group(2))
+    return not allowed or value in [x.strip() for x in allowed.split(',')]
+
+
+cache = {}
+
+
+def check(spot, mod, at, value=None):
+    if at.count('|') != 1:
+        problems.append(f'{spot}: "{at}" has to be section|setting')
+        return
+    section, key = at.split('|')
+    m = mods[mod]
+    path = configs.get(m['plugin'].lower())
+    if path:
+        real = cache.setdefault(path, settings(path))
+        found = [k for k in real if k[1] == key and section in ('?', k[0])]
+        if len(found) != 1:
+            problems.append(f'{spot}: "{at}" is in its config file {len(found)} times, not once')
+            return
+        if section == '?':
+            problems.append(f'{spot}: the section for "{key}" is known now: {found[0][0]}')
+        kind, allowed = real[found[0]]
+        if value is not None and not can_be(value, kind, allowed):
+            problems.append(f'{spot}: {key} ({kind} {allowed}) can\'t be "{value}"')
+        counts['config'] += 1
+        return
+    texts = code_for(m)
+    if not any(f'"{key}"' in t and (section == '?' or f'"{section}"' in t) for t in texts):
+        problems.append(f'{spot}: "{at}" isn\'t in its code')
+        return
+    if section == '?':
+        notes.append(f'{mod}: the section for "{key}" isn\'t known yet')
+    if value is not None and value not in ('true', 'false') and not re.fullmatch(r'-?\d+(\.\d+)?', value) \
+            and not any(re.search(rf'\b{re.escape(value)}\b', t) for t in texts):
+        problems.append(f'{spot}: "{value}" isn\'t in its code')
+    counts['code'] += 1
+
+
+for line in lines:
+    for choice, e in entries(line):
+        if e['mod'] not in mods:
+            continue
+        spot = line['id'] + (f".{choice['id']}" if choice else '') + ' / ' + e['mod']
+        for at, value in e.get('set', {}).items():
+            check(spot, e['mod'], at, value)
+        for s in e.get('settings', []):
+            check(spot, e['mod'], s['at'])
+        if 'value' in e:
+            check(spot, e['mod'], e['value'])
+
+for n in sorted(set(notes)):
+    print('note:', n)
+for p in problems:
+    print('PROBLEM:', p)
+by_when = {w: sum(x['when'] == w for x in lines) for w in ('wipe', 'fired')}
+by_status = {s: sum(e['status'] == s for x in lines for _, e in entries(x)) for s in ('seen', 'read', 'failed', 'blocked')}
+print(f"{len(lines)} lines ({by_when['wipe']} team wipe, {by_when['fired']} fired), {sum(len(c) for c in choices.values())} choices, {len(mods)} mods. Entries: "
+      + ', '.join(f'{n} {s}' for s, n in by_status.items()))
+print(f"setting names checked: {counts['config']} against real config files, {counts['code']} against code")
+print(f'{len(problems)} PROBLEM(S)' if problems else 'ALL GOOD')
+sys.exit(1 if problems else 0)

@@ -1,0 +1,344 @@
+{
+  "about": [
+    "Everything we know of that can happen when everyone dies or the crew is fired, and which mods affect it.",
+    "The terminal will use this to decide which lines to show: a line is shown if at least one installed mod is listed under it. The mod doesn't read this file yet.",
+    "Run tools/check_roster.py after every change. It checks every ID and setting name against the mods' own config files or code.",
+    "kind: 'choice' = pick one result, and mods that give the same result share a choice. 'extras' = each mod's setting works by itself.",
+    "status: 'seen' = we saw this result in a game test. 'read' = we've read the code for it, but not seen it. 'failed' = it didn't work in at least one game test. 'blocked' = it can't be used, and 'why' says why.",
+    "None of these statuses means it's supported. That needs its own game test, with the other mods and choices it's used with.",
+    "{value} in a choice's text is replaced by the mod's real setting, so the text is never out of date. set = the settings that choice needs. settings = the ones people can change."
+  ],
+  "mods": {
+    "NoDeathDespawn": { "plugin": "com.github.raspberryprogramming.NoDeathDespawn", "page": "RaspberryProgramming/NoDeathDespawn" },
+    "KeepScrap": { "plugin": "KeepScrap", "harmony": "KeepScrap", "page": "Dammsugare/KeepScrap" },
+    "LCNoPropsLost": { "plugin": "LCNoPropsLost", "page": "guy7cc/LCNoPropsLost" },
+    "DontLoseAllScrap": { "plugin": "Jacobmpp.DontLoseAllScrap", "page": "Jacobmpp/DontLoseAllScrap" },
+    "ConfigurableWipe": { "plugin": "Exund.ConfigurableWipe", "page": "Exund/ConfigurableWipe" },
+    "Enhancer": { "plugin": "mom.llama.enhancer", "page": "Mom_Llama/Lethal_Company_Enhancer" },
+    "ScrapLossBalancer": { "plugin": "ascendtv.lethal.ScrapLossBalancer", "page": "ascendtv/ScrapLossBalancer" },
+    "SaveOurLoot": { "plugin": "MrHydralisk.SaveOurLoot", "harmony": "LethalCompany.MrHydralisk.SaveOurLoot", "page": "MrHydralisk/SaveOurLoot" },
+    "SafeSoloScrap": { "plugin": "butterystancakes.lethalcompany.safesoloscrap", "page": "ButteryStancakes/SafeSoloScrap" },
+    "PreventLoosingScrap": { "plugin": "PreventLoosingScrap", "page": "neahyu_friends/PreventLoosingScrap" },
+    "SimpleTeamLives": { "plugin": "jacob.SimpleTeamLives", "page": "Rudeman/SimpleTeamLives" },
+    "CupboardWipeProtection": { "plugin": "cupboardwipeprotection.plugin", "page": "TheWilczur/CupboardWipeProtection" },
+    "SaveShipItemsOnDeath": { "plugin": "Kirpichyov.SaveShipItemsOnDeath", "page": "Kirpichyov/SaveShipItemsOnDeath" },
+    "LethalUtilities": { "plugin": "Kyxino.LethalUtils", "page": "kyxino/LethalUtilities" },
+    "ScienceBird": { "plugin": "ScienceBird.ScienceBirdTweaks", "page": "ScienceBird/ScienceBird_Tweaks" },
+    "LethalWashing": { "plugin": "Snowlance.LethalWashing", "page": "Snowlance/LethalWashing" },
+    "Remnants": { "plugin": "KawaiiBone.Remnants", "page": "KawaiiBone/Remnants" },
+    "LGU": { "plugin": "com.malco.lethalcompany.moreshipupgrades", "page": "malco/Lategame_Upgrades" },
+    "ScrapInsurance": { "plugin": "com.github.WhiteSpike.ScrapInsurance", "page": "WhiteSpike/Scrap_Insurance" },
+    "SelfSortingStorage": { "plugin": "zigzag.SelfSortingStorage", "page": "Zigzag/SelfSortingStorage" },
+    "ShipInventory": { "plugin": "ShipInventory", "page": "WarperSan/ShipInventory" },
+    "ShipInventoryUpdated": { "plugin": "org.lethalcompanymodding.shipinventoryupdated", "page": "LethalCompanyModding/ShipInventoryUpdated" },
+    "GeneralImprovements": { "plugin": "ShaosilGaming.GeneralImprovements", "page": "ShaosilGaming/GeneralImprovements" },
+    "CompanyRnD": { "plugin": "nine78.companyrnd", "page": "9_7_8/CompanyRnD" },
+    "KeepFurniture": { "plugin": "PixL.KeepFurniture", "page": "PixL/KeepFurniture" },
+    "PersistentPurchasesRewritten": { "plugin": "PersistentPurchasesRewritten", "page": "Skydust/PersistentPurchasesRewritten" },
+    "KeepUnlocks": { "plugin": "butterystancakes.lethalcompany.keepunlocks", "page": "ButteryStancakes/KeepUnlocks" },
+    "PersistentPurchases": { "plugin": "PersistentPurchases", "page": "TheBeeTeam/PersistentPurchases" },
+    "NoQuota": { "plugin": "alexthedragon.noquotamod", "page": "AlexTheDragonnn/NoQuota" }
+  },
+  "lines": [
+    {
+      "id": "wipe.scrap", "when": "wipe", "label": "Scrap on the ship", "kind": "choice",
+      "choices": [
+        {
+          "id": "all", "text": "All of it is saved",
+          "by": [
+            { "mod": "NoDeathDespawn", "status": "seen" },
+            { "mod": "KeepScrap", "status": "seen" },
+            { "mod": "LCNoPropsLost", "status": "failed", "why": "It saved nothing in run 6, with Scrap Insurance installed, but worked in run 7 without it. The order fix was also new in run 7, so run 8 is checking which change made the difference." },
+            { "mod": "DontLoseAllScrap", "status": "read" },
+            { "mod": "ConfigurableWipe", "status": "read", "set": { "General|KeepScrap": "true" } },
+            { "mod": "Enhancer", "status": "read", "set": { "mom.llama.enhancer|eScrapProtection": "SAVE_ALL" } },
+            { "mod": "SaveOurLoot", "status": "seen", "set": { "LootSaving|SaveAllChance": "0", "LootSaving|SaveEachChance": "1", "LootSaving|ValueSaveEnabled": "false" } }
+          ]
+        },
+        {
+          "id": "lives", "text": "It's saved, depending on your team lives settings",
+          "by": [
+            { "mod": "SimpleTeamLives", "status": "read", "settings": [ { "at": "Lives|KeepShipScrapOnWipe", "label": "Save scrap after a team wipe" } ], "why": "It can also depend on lives, and only its patch here has been read. Read the rest first." }
+          ]
+        },
+        {
+          "id": "each", "text": "Each piece has a {value} chance of being saved",
+          "by": [
+            { "mod": "SaveOurLoot", "status": "read", "value": "LootSaving|SaveEachChance", "set": { "LootSaving|ValueSaveEnabled": "false" },
+              "settings": [ { "at": "LootSaving|SaveEachChance", "label": "Chance for each piece" }, { "at": "LootSaving|SaveAllChance", "label": "Chance that all of it is saved" }, { "at": "LootSaving|ScrapLossMax", "label": "Most pieces that can be lost" } ],
+              "why": "0% and 100% were seen in run 6, with SaveAllChance at 0. If SaveAllChance is above 0, the text has to say so. Anything in between still needs a test." },
+            { "mod": "ConfigurableWipe", "status": "read", "value": "General|ScrapKeepChance", "set": { "General|KeepScrap": "false" },
+              "settings": [ { "at": "General|ScrapKeepChance", "label": "Chance for each piece" } ] },
+            { "mod": "PreventLoosingScrap", "status": "read", "why": "Its setting isn't in a BepInEx config file (it uses ConfigurableCompany), so our menu can't read or change it. Run 6 only showed that everything was lost, like the normal game." }
+          ]
+        },
+        {
+          "id": "half", "text": "Each piece has about a 50% chance of being saved",
+          "by": [ { "mod": "Enhancer", "status": "read", "set": { "mom.llama.enhancer|eScrapProtection": "SAVE_COINFLIP" } } ]
+        },
+        {
+          "id": "valuesaved", "text": "Some is saved, up to a share of its total value",
+          "by": [
+            { "mod": "SaveOurLoot", "status": "read", "set": { "LootSaving|SaveAllChance": "0", "LootSaving|ValueSaveEnabled": "true" },
+              "settings": [ { "at": "LootSaving|ValueSavePercent", "label": "Share of the total value to save" } ], "why": "Its code stops removing scrap once the value left is below this share, so it can save less. Check with a test before finishing the text." }
+          ]
+        },
+        {
+          "id": "valuelost", "text": "Some is lost, based on its total value",
+          "by": [
+            { "mod": "ScrapLossBalancer", "status": "seen", "set": { "General|Enabled": "true" },
+              "settings": [ { "at": "General|Scrap Penalty (%)", "label": "Percent of value lost" }, { "at": "General|Calculation Type", "label": "For each player, or in total" } ],
+              "why": "Seen at its default. It always removes one piece if there's only one, even at 0%, so it can't be an 'all saved' choice." }
+          ]
+        },
+        {
+          "id": "old", "text": "Only scrap from earlier rounds is saved",
+          "by": [
+            { "mod": "SafeSoloScrap", "status": "failed", "settings": [ { "at": "Gameplay|MaxPlayers", "label": "Most players it works with" } ],
+              "why": "It saved nothing in run 6, with Scrap Insurance installed, but worked in run 7 without it. The order fix was also new in run 7, so run 8 is checking which change made the difference. It only works in lobbies with up to MaxPlayers players." }
+          ]
+        },
+        {
+          "id": "none", "text": "All of it is lost, like the normal game",
+          "by": [
+            { "mod": "SaveOurLoot", "status": "seen", "set": { "LootSaving|SaveAllChance": "0", "LootSaving|SaveEachChance": "0", "LootSaving|ValueSaveEnabled": "false" }, "why": "ScrapLossMax has to be at its default too, or it can limit what's lost." },
+            { "mod": "Enhancer", "status": "read", "set": { "mom.llama.enhancer|eScrapProtection": "SAVE_NONE" } },
+            { "mod": "ConfigurableWipe", "status": "read", "set": { "General|KeepScrap": "false", "General|ScrapKeepChance": "0" } }
+          ],
+          "normal_game": true
+        },
+        {
+          "id": "reduced", "text": "All of it is saved, but it's worth less",
+          "by": [ { "mod": "SaveShipItemsOnDeath", "status": "blocked", "why": "It might write to the wrong place in the game's memory." } ]
+        },
+        {
+          "id": "utilities", "text": "Saved or lost, using Lethal Utilities",
+          "by": [ { "mod": "LethalUtilities", "status": "blocked", "why": "If it's set to lose nothing, it tells the game that nobody died and never changes that back. On its default setting, it can set that to an old value." } ]
+        }
+      ]
+    },
+    {
+      "id": "wipe.gear", "when": "wipe", "label": "Gear on the ship", "kind": "choice",
+      "choices": [
+        {
+          "id": "all", "text": "All of it is kept, like the normal game", "normal_game": true,
+          "by": [
+            { "mod": "SaveOurLoot", "status": "seen", "set": { "EquipmentLoss|EquipmentLossEnabled": "false" } },
+            { "mod": "ConfigurableWipe", "status": "read", "set": { "General|KeepGear": "true" } }
+          ]
+        },
+        {
+          "id": "eachlost", "text": "Each piece has a {value} chance of being lost",
+          "by": [
+            { "mod": "SaveOurLoot", "status": "read", "value": "EquipmentLoss|EquipmentLossChance", "set": { "EquipmentLoss|EquipmentLossEnabled": "true" },
+              "settings": [ { "at": "EquipmentLoss|EquipmentLossChance", "label": "Chance of losing each piece" }, { "at": "EquipmentLoss|EquipmentLossMax", "label": "Most pieces that can be lost" } ],
+              "why": "If SaveAllChance saves everything, no gear is lost either, so the text has to say so when it's above 0." }
+          ]
+        },
+        {
+          "id": "eachkept", "text": "Each piece has a {value} chance of being kept",
+          "by": [
+            { "mod": "ConfigurableWipe", "status": "read", "value": "General|GearKeepChance", "set": { "General|KeepGear": "false" },
+              "settings": [ { "at": "General|GearKeepChance", "label": "Chance of keeping each piece" } ] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wipe.cupboard", "when": "wipe", "label": "Scrap in the ship's cupboard", "kind": "extras",
+      "by": [
+        { "mod": "CupboardWipeProtection", "status": "read",
+          "settings": [
+            { "at": "General|Enabled", "label": "Protect what's in the cupboard" },
+            { "at": "Value limits|Enable per-item value limit", "label": "Limit the value of each piece" },
+            { "at": "Value limits|Maximum protected value per scrap item", "label": "Most each piece can be worth" },
+            { "at": "Value limits|Enable total value limit", "label": "Limit the total value" },
+            { "at": "Value limits|Maximum total protected scrap value", "label": "Most it can be worth in total" }
+          ],
+          "why": "These limits are the most something can be worth, not the least." }
+      ]
+    },
+    {
+      "id": "wipe.worthless", "when": "wipe", "label": "Scrap worth nothing", "kind": "extras",
+      "by": [
+        { "mod": "ScienceBird", "status": "read", "settings": [ { "at": "7. Selective Scrap Keeping|Keep Worthless Scrap", "label": "Keep it" } ] },
+        { "mod": "LethalWashing", "status": "read", "settings": [ { "at": "Washing Machine Options|Prevent Despawn On Team Wipe", "label": "Keep it" }, { "at": "Washing Machine Options|Team Wipe Blacklist", "label": "Items it doesn't keep" } ] }
+      ]
+    },
+    {
+      "id": "wipe.named", "when": "wipe", "label": "Scrap on a list of names", "kind": "extras",
+      "by": [
+        { "mod": "ScienceBird", "status": "read",
+          "settings": [
+            { "at": "7. Selective Scrap Keeping|Keep Specific Scrap", "label": "Keep items on the list" },
+            { "at": "7. Selective Scrap Keeping|Scrap To Keep", "label": "The list" },
+            { "at": "7. Selective Scrap Keeping|Zero Kept Scrap", "label": "Make kept items worth nothing" }
+          ],
+          "why": "It only reads the list when the game starts, so a change to the list needs a restart. That has to be fixed before the list can be changed in the lobby." }
+      ]
+    },
+    {
+      "id": "wipe.remnants", "when": "wipe", "label": "Items added by Remnants", "kind": "extras",
+      "by": [
+        { "mod": "Remnants", "status": "read", "settings": [ { "at": "?|Despawn remnant items on party wipe", "label": "Lose them" } ],
+          "why": "It reads this in a transpiler, so the method has to be rebuilt after a change. Check that it works with the other transpilers." }
+      ]
+    },
+    {
+      "id": "wipe.scrapkeeper", "when": "wipe", "label": "Scrap Keeper upgrade (LGU)", "kind": "extras",
+      "by": [
+        { "mod": "LGU", "status": "read",
+          "settings": [
+            { "at": "Scrap Keeper|Enable Scrap Keeper Upgrade", "label": "Sell the upgrade" },
+            { "at": "Scrap Keeper|Initial Keep Scrap Chance Increase", "label": "First level's chance" },
+            { "at": "Scrap Keeper|Incremental Keep Scrap Chance Increase", "label": "Extra chance for each level" },
+            { "at": "Scrap Keeper|Only Keep Previous Items", "label": "Only scrap from earlier rounds" }
+          ],
+          "why": "The crew has to buy it. Turning the upgrade itself on or off may need a restart, because it's set up when the game starts." }
+      ]
+    },
+    {
+      "id": "wipe.insurance", "when": "wipe", "label": "Scrap Insurance", "kind": "extras",
+      "by": [ { "mod": "ScrapInsurance", "status": "read", "settings": [ { "at": "General|Price of Scrap Insurance", "label": "Price" } ], "why": "It's paid for, so it has to keep working. It might stop LCNoPropsLost and Safe Solo Scrap from working. Run 8 is checking that." } ]
+    },
+    {
+      "id": "wipe.smartcupboard", "when": "wipe", "label": "Smart Cupboard's storage", "kind": "extras",
+      "by": [ { "mod": "SelfSortingStorage", "status": "read", "settings": [ { "at": "Misc|Prevent memory reset on death", "label": "Keep its list of items" } ], "why": "This keeps the list, not the items on display, so it needs something that saves those too. It doesn't protect the list when you're fired. Each display item can stand for a whole stack." } ]
+    },
+    {
+      "id": "wipe.shipinventory", "when": "wipe", "label": "ShipInventory's storage", "kind": "extras",
+      "by": [
+        { "mod": "ShipInventory", "status": "read", "settings": [ { "at": "?|ChuteSafe", "label": "Keep everything in it" }, { "at": "?|KeepRate", "label": "Keep rate" } ],
+          "why": "Read exactly how KeepRate chooses items, and what it means at 0 and 100, before finishing its text." },
+        { "mod": "ShipInventoryUpdated", "status": "read", "settings": [ { "at": "Inventory|ClearOnWipe", "label": "Lose everything in it" } ] }
+      ]
+    },
+    {
+      "id": "wipe.rollover", "when": "wipe", "label": "Extra quota money carried over", "kind": "extras",
+      "by": [ { "mod": "GeneralImprovements", "status": "read", "settings": [ { "at": "Mechanics|QuotaRolloverSquadWipePenalty", "label": "Percent lost" } ], "why": "It only matters if AllowQuotaRollover is on. Only this setting's description has been read, not its code." } ]
+    },
+    {
+      "id": "wipe.lives", "when": "wipe", "label": "Team lives", "kind": "extras",
+      "by": [ { "mod": "SimpleTeamLives", "status": "read", "settings": [ { "at": "General|TeamLives", "label": "Use team lives" }, { "at": "Game over|GameOverMode", "label": "When there are no lives left" } ], "why": "With no lives left, it can end the run, so it also affects being fired. Read the rest of its code first." } ]
+    },
+    {
+      "id": "fired.whether", "when": "fired", "label": "Whether you can be fired", "kind": "extras",
+      "by": [ { "mod": "NoQuota", "status": "read", "why": "It counts a missed quota as met, so missing one doesn't get you fired. It has no settings, and ejecting the crew by hand still works." } ]
+    },
+    {
+      "id": "fired.furniture", "when": "fired", "label": "Furniture", "kind": "choice",
+      "choices": [
+        {
+          "id": "kept", "text": "Kept",
+          "by": [
+            { "mod": "KeepFurniture", "status": "seen", "also": { "fired.suits": "kept", "fired.upgrades": "kept", "fired.scrap": "kept", "fired.gear": "kept" }, "why": "It skips the whole reset, so it also keeps the other lines listed. Connecting code has to split them up. Ship upgrades weren't in the test." },
+            { "mod": "PersistentPurchasesRewritten", "status": "seen", "set": { "General|KeepFurnitures": "true" }, "why": "A television was seen. It also has a setting for each piece of furniture. Check whether it treats ship upgrades as furniture." },
+            { "mod": "KeepUnlocks", "status": "read", "set": { "Cosmetic|KeepFurniture": "true" } },
+            { "mod": "PersistentPurchases", "status": "blocked", "why": "It breaks the code that resets the save when the game starts." }
+          ]
+        },
+        {
+          "id": "lost", "text": "Lost, like the normal game", "normal_game": true,
+          "by": [
+            { "mod": "KeepUnlocks", "status": "seen", "set": { "Cosmetic|KeepFurniture": "false" } },
+            { "mod": "PersistentPurchasesRewritten", "status": "read", "set": { "General|KeepFurnitures": "false" } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fired.suits", "when": "fired", "label": "Suits", "kind": "choice",
+      "choices": [
+        {
+          "id": "kept", "text": "Kept",
+          "by": [
+            { "mod": "KeepUnlocks", "status": "seen", "set": { "Cosmetic|KeepSuits": "true" } },
+            { "mod": "PersistentPurchasesRewritten", "status": "seen", "set": { "General|KeepSuits": "true" } },
+            { "mod": "KeepFurniture", "status": "seen", "also": { "fired.furniture": "kept", "fired.upgrades": "kept", "fired.scrap": "kept", "fired.gear": "kept" } }
+          ]
+        },
+        {
+          "id": "lost", "text": "Lost, like the normal game", "normal_game": true,
+          "by": [
+            { "mod": "KeepUnlocks", "status": "read", "set": { "Cosmetic|KeepSuits": "false" } },
+            { "mod": "PersistentPurchasesRewritten", "status": "read", "set": { "General|KeepSuits": "false" } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fired.upgrades", "when": "fired", "label": "Ship upgrades, such as the teleporter", "kind": "choice",
+      "choices": [
+        {
+          "id": "kept", "text": "Kept",
+          "by": [
+            { "mod": "KeepUnlocks", "status": "read", "set": { "Gameplay|KeepUpgrades": "true" } },
+            { "mod": "KeepFurniture", "status": "read", "also": { "fired.furniture": "kept", "fired.suits": "kept", "fired.scrap": "kept", "fired.gear": "kept" } }
+          ]
+        },
+        { "id": "lost", "text": "Lost, like the normal game", "normal_game": true, "by": [ { "mod": "KeepUnlocks", "status": "read", "set": { "Gameplay|KeepUpgrades": "false" } } ] }
+      ]
+    },
+    {
+      "id": "fired.placement", "when": "fired", "label": "Where kept furniture goes", "kind": "extras",
+      "by": [
+        { "mod": "PersistentPurchasesRewritten", "status": "read", "settings": [ { "at": "General|KeepPlacement", "label": "Put it back where it was" } ] },
+        { "mod": "KeepUnlocks", "status": "read", "settings": [ { "at": "Miscellaneous|AutoStore", "label": "Put it in storage" } ] },
+        { "mod": "GeneralImprovements", "status": "read", "settings": [ { "at": "Ship|SaveShipFurniturePlaces", "label": "Which furniture stays where it was" } ], "why": "Its patches have to be rebuilt after a change. That hasn't been tested with this mod in the game." }
+      ]
+    },
+    {
+      "id": "fired.scrap", "when": "fired", "label": "Scrap on the ship", "kind": "choice",
+      "choices": [
+        { "id": "kept", "text": "All of it is kept", "by": [ { "mod": "KeepFurniture", "status": "seen", "also": { "fired.furniture": "kept", "fired.suits": "kept", "fired.upgrades": "kept", "fired.gear": "kept" }, "why": "It's the only mod we've found that does this." } ] },
+        { "id": "lost", "text": "All of it is lost, like the normal game", "normal_game": true, "by": [] }
+      ]
+    },
+    {
+      "id": "fired.gear", "when": "fired", "label": "Gear on the ship", "kind": "choice",
+      "choices": [
+        { "id": "kept", "text": "All of it is kept", "by": [ { "mod": "KeepFurniture", "status": "seen", "also": { "fired.furniture": "kept", "fired.suits": "kept", "fired.upgrades": "kept", "fired.scrap": "kept" } } ] },
+        { "id": "lost", "text": "All of it is lost, like the normal game", "normal_game": true, "by": [] }
+      ]
+    },
+    {
+      "id": "fired.lgu", "when": "fired", "label": "Lategame Upgrades' upgrades", "kind": "extras",
+      "by": [ { "mod": "LGU", "status": "read", "settings": [ { "at": "_Misc_|Keep upgrades after quota failure", "label": "Keep them" } ] } ]
+    },
+    {
+      "id": "fired.crd", "when": "fired", "label": "Company R&D", "kind": "extras",
+      "by": [
+        { "mod": "CompanyRnD", "status": "read",
+          "settings": [
+            { "at": "Getting fired|KeepUpgrades", "label": "Keep research" },
+            { "at": "Getting fired|KeepGear", "label": "Keep active gear effects" },
+            { "at": "Getting fired|KeepScrap", "label": "Keep items stored at the Company" },
+            { "at": "Getting fired|ResearchInProgress", "label": "Unfinished research" }
+          ],
+          "why": "KeepScrap also decides whether Pegasus in a Jar keeps pegasi left at the Company. KeepCosmetics isn't here because the mod never reads it." }
+      ]
+    },
+    {
+      "id": "fired.shipinventory", "when": "fired", "label": "ShipInventory's storage", "kind": "extras",
+      "by": [
+        { "mod": "ShipInventory", "status": "read", "settings": [ { "at": "?|PersistThroughFire", "label": "Keep everything in it" } ] },
+        { "mod": "ShipInventoryUpdated", "status": "read", "why": "It always loses everything in it when you're fired. No setting for that was found in the part that was read." }
+      ]
+    },
+    {
+      "id": "fired.startingmoon", "when": "fired", "label": "The moon you start at", "kind": "extras",
+      "by": [ { "mod": "ScienceBird", "status": "read", "settings": [ { "at": "3. General Tweaks|Starting Moon", "label": "Moon" } ], "why": "It's also used for new saves, and needs LethalLevelLoader. Only its description has been read, so check when a change is used." } ]
+    },
+    {
+      "id": "fired.lastsuit", "when": "fired", "label": "The suit each player is wearing", "kind": "extras",
+      "by": [ { "mod": "GeneralImprovements", "status": "read", "settings": [ { "at": "Mechanics|SavePlayerSuits", "label": "Remember it" } ], "why": "Its description says it's kept when the ship resets, but only in online lobbies. Its code for this hasn't been read." } ]
+    }
+  ],
+  "left_out": [
+    "Fines: they're charged whenever someone dies, not only after a team wipe. Examples: CustomDeathPenalty, CentralConfig, NoPenalty, NoPenaltyReimagined, LGU's Life Insurance.",
+    "Save Our Loot's Bug Mafia: it can take items at the end of any round.",
+    "Bob123's Keep Scrap mods: they call a game method that's gone.",
+    "Lifetime Cruiser Warranty: it charges a fine for leaving the Cruiser behind.",
+    "PersistentPurchasesRewritten's settings for each piece of furniture and suit: there are too many for one line each, so they stay under More settings."
+  ]
+}
