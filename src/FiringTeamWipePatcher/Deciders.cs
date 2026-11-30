@@ -128,6 +128,7 @@ namespace FiringTeamWipePatcher
                 if (switching && (guest || For(when).Any(d => d.Owner == chosen && !HasPatchesOff(d))))
                     foreach (var d in mods.Where(d => d.Owner != chosen)) TakeOut(d);
             }
+            Connections.Apply(on && !guest);
         }
 
         static void TakeOut(Decider d)
@@ -164,7 +165,7 @@ namespace FiringTeamWipePatcher
             }
         }
 
-        static void Fail(Decider d, MethodBase method, string what, Kind kind, Exception e)
+        internal static void Fail(Decider d, MethodBase method, string what, Kind kind, Exception e)
         {
             failed.Add((d.Owner, method.Name));
             Plugin.Log.LogError($"{d.Name}: couldn't {what} its {kind} on {method.Name}: {e}");

@@ -21,6 +21,7 @@ static class Game
     [MethodImpl(MethodImplOptions.NoInlining)] public static void Priorities() { Trace += "."; }
     [MethodImpl(MethodImplOptions.NoInlining)] public static void Newcomer() { Trace += "."; }
     [MethodImpl(MethodImplOptions.NoInlining)] public static void Newcomer2() { Trace += "."; }
+    [MethodImpl(MethodImplOptions.NoInlining)] public static void Connected() { Trace += "."; }
     [MethodImpl(MethodImplOptions.NoInlining)] public static void TwoEach() { Trace += "."; }
     public static void Add(string s) { Trace += s; }
 }
@@ -99,6 +100,15 @@ static class P
             Put((MethodInfo)r.m, back, owner, r.t);
             off.Remove(r);
         }
+    }
+
+    /// <summary>As Connections does it: out, then straight back in.</summary>
+    static void Connect(MethodInfo target, string owner, string before)
+    {
+        var patch = Harmony.GetPatchInfo(target).Transpilers.Single(p => p.owner == owner);
+        var back = PatchOrder.PutBack(target, "Transpiler", patch, before);
+        new Harmony(owner).Unpatch(target, patch.PatchMethod);
+        Put(target, back, owner, true);
     }
 
     static int Main(string[] args)
@@ -219,6 +229,45 @@ static class P
         Off(two, "a", false);
         On("a");
         Check("two patches from b: a out and back", Run(two), "ABbC.");
+
+        // a connection, set up like Scrap Insurance (a), Lategame Upgrades (b), LCNoPropsLost (c) and Safe Solo Scrap (d, low
+        // priority, which asks to run after b). c and d have to run before a, then go back exactly
+        if (!old)
+        {
+            var link = M(typeof(Game), "Connected");
+            Put(link, new HarmonyMethod(M(typeof(Trans), "D")) { priority = 300, after = new[] { "b" } }, "d", true);
+            Put(link, new HarmonyMethod(M(typeof(Trans), "A")), "a", true);
+            Put(link, new HarmonyMethod(M(typeof(Trans), "B")), "b", true);
+            Put(link, new HarmonyMethod(M(typeof(Trans), "C")), "c", true);
+            string linkFirst = Run(link);
+            Check("connection: at first, a runs before c and d", (linkFirst.IndexOf('A') < linkFirst.IndexOf('C') && linkFirst.IndexOf('A') < linkFirst.IndexOf('D')).ToString(), "True");
+            Remember(link, true);
+            for (int round = 1; round <= 2; round++)
+            {
+                foreach (var o in new[] { "c", "d" })
+                {
+                    Connect(link, o, "a");
+                    string now = Run(link);
+                    Check($"connection, round {round}: {o} runs before a ({now})", (now.Length == 5 && now.IndexOf(char.ToUpper(o[0])) < now.IndexOf('A')).ToString(), "True");
+                    if (o == "d") Check($"connection, round {round}: d's own rule still works, so it runs after b", (now.IndexOf('D') > now.IndexOf('B')).ToString(), "True");
+                    Connect(link, o, null);
+                    Check($"connection, round {round}: {o} is back in its place", Run(link), linkFirst);
+                }
+                Connect(link, "c", "a");
+                Connect(link, "d", "a");
+                string both = Run(link);
+                Check($"connection, round {round}: c and d both run before a ({both})", (both.IndexOf('C') < both.IndexOf('A') && both.IndexOf('D') < both.IndexOf('A')).ToString(), "True");
+                Connect(link, "c", null);
+                Connect(link, "d", null);
+                Check($"connection, round {round}: both are back in their places", Run(link), linkFirst);
+                // a connected patch that's switched off and on by itself goes back to its usual place
+                Connect(link, "c", "a");
+                Remember(link, true);
+                Off(link, "c", true);
+                On("c");
+                Check($"connection, round {round}: switching c off and on undoes its connection", Run(link), linkFirst);
+            }
+        }
 
         Console.WriteLine(failed == 0 ? $"ALL PASSED ({passed})" : $"{failed} FAILED, {passed} passed");
         return failed == 0 ? 0 : 1;

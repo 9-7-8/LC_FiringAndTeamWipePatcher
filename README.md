@@ -82,6 +82,14 @@ mod is left alone.
 | [Scrap Insurance](https://thunderstore.io/c/lethal-company/p/WhiteSpike/Scrap_Insurance/) | If you've bought insurance, it can still save scrap after a team death | Installed in the tests, but insurance wasn't bought |
 | [Buttery Fixes](https://thunderstore.io/c/lethal-company/p/ButteryStancakes/ButteryFixes/) | Can stop it from removing a Cruiser you're keeping, or kept items inside it, when you're fired | Installed in the tests, but there wasn't a Cruiser |
 
+### Fixes for mods that break each other
+These are in the new version, which is still being built. They don't change what either mod does. They only let both work at once.
+
+| Mods | The problem | The fix | Tested in the game? |
+|---|---|---|---|
+| [LCNoPropsLost](https://thunderstore.io/c/lethal-company/p/guy7cc/LCNoPropsLost/) 1.0.0 and [Scrap Insurance](https://thunderstore.io/c/lethal-company/p/WhiteSpike/Scrap_Insurance/) (plugin version 1.0.2) | Scrap Insurance changes the code LCNoPropsLost looks for, so LCNoPropsLost saves nothing | LCNoPropsLost's patch runs first | The problem, yes. The fix, not yet |
+| [SafeSoloScrap](https://thunderstore.io/c/lethal-company/p/ButteryStancakes/SafeSoloScrap/) 2.1.1 and Scrap Insurance (plugin version 1.0.2) | Scrap Insurance changes the code SafeSoloScrap looks for, so SafeSoloScrap saves nothing | SafeSoloScrap's patch runs first | The problem, yes. The fix, not yet |
+
 ### Not supported yet
 - [CupboardWipeProtection](https://thunderstore.io/c/lethal-company/p/TheWilczur/CupboardWipeProtection/): its code has been
   partly read, but it hasn't been tested with Firing & Team Wipe Patcher.

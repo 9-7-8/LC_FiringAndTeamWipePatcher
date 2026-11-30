@@ -16,7 +16,8 @@ namespace FiringTeamWipePatcher
     /// --ftwp-alone: with no other firing or team death mods, the results have to match the normal game.
     /// --ftwp-control: our patches are off, so it shows what the other mods do by themselves.
     /// Otherwise, it puts each installed mod in charge, one at a time, in one lobby.
-    /// --ftwp-transpilers: the same, but only the two mods whose transpilers look for code that another mod might change.</summary>
+    /// --ftwp-transpilers: the same, but only the two mods whose transpilers look for code that another mod might change.
+    /// --ftwp-connect: those two with Scrap Insurance installed, before and after it's bought.</summary>
     internal static class SelfTest
     {
         const string SaveName = "FiringTeamWipeSelfTest", ScrapName = "Metal sheet", GearName = "Shovel";
@@ -24,7 +25,8 @@ namespace FiringTeamWipePatcher
         static bool HasFlag(string flag) => Environment.GetCommandLineArgs().Contains(flag);
         internal static readonly bool Wanted = HasFlag("--ftwp-selftest");
         internal static readonly bool Control = Wanted && HasFlag("--ftwp-control");
-        static readonly bool Alone = Wanted && HasFlag("--ftwp-alone"), Transpilers = Wanted && HasFlag("--ftwp-transpilers");
+        static readonly bool Alone = Wanted && HasFlag("--ftwp-alone"), Connect = Wanted && HasFlag("--ftwp-connect"),
+            Transpilers = Connect || (Wanted && HasFlag("--ftwp-transpilers"));
 
         static readonly List<string> results = new List<string>(), errors = new List<string>();
         static int passed, failed;
@@ -243,6 +245,13 @@ namespace FiringTeamWipePatcher
         static bool PatchesOn(Decider d) => d.Methods.All(m => Deciders.PatchesOn(m).Any(p => p.patch.owner == d.Owner));
         static bool AnyPatchOn(Decider d) => d.Methods.Any(m => Deciders.PatchesOn(m).Any(p => p.patch.owner == d.Owner));
 
+        const string InsuranceId = "com.github.WhiteSpike.ScrapInsurance";
+
+        static object Insurance(string method) => BepInEx.Bootstrap.Chainloader.PluginInfos[InsuranceId].Instance.GetType().Assembly
+            .GetType("ScrapInsurance.Misc.ScrapInsuranceBehaviour", true).GetMethod(method).Invoke(null, null);
+
+        static bool Insured() => (bool)Insurance("GetScrapInsuranceStatus");
+
         // ---------------- the tests ----------------
 
         /// <summary>It has to do nothing by itself.</summary>
@@ -304,7 +313,7 @@ namespace FiringTeamWipePatcher
             if (Transpilers)
             {
                 bool insurance = BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("com.github.WhiteSpike.ScrapInsurance");
-                Check("Scrap Insurance isn't installed", () => insurance ? "it is, so this doesn't test anything" : null);
+                Check(Connect ? "Scrap Insurance is installed" : "Scrap Insurance isn't installed", () => insurance == Connect ? null : "that's wrong, so this doesn't test anything");
                 died = died.Where(d => d.Owner == "LCNoPropsLost" || d.Owner == "butterystancakes.lethalcompany.safesoloscrap").ToList();
                 Check("both mods are here to test", () => died.Count == 2 ? null : string.Join(", ", died.Select(d => d.Name)));
             }
@@ -323,6 +332,11 @@ namespace FiringTeamWipePatcher
                         Check($"{d.Name} in charge, with SaveEachChance changed to {each} in this lobby", () => Counts() == (each == "0" ? "0 scrap, 10 gear" : "10 scrap, 10 gear") ? null : Counts());
                     }
                     continue;
+                }
+                if (Connect)
+                {
+                    Check($"{d.Name}: its transpiler runs before Scrap Insurance's", () => Connections.RunsFirst(d.Owner, InsuranceId) ? null : "it doesn't");
+                    Check($"{d.Name}: insurance isn't on", () => Insured() ? "it is" : null);
                 }
                 yield return Stock(5);
                 yield return EveryoneDies(d.Name);
@@ -343,6 +357,13 @@ namespace FiringTeamWipePatcher
                     }
                 });
                 Check($"{d.Name}: it was still the only one on afterwards", () => OnlyThisIsOn(d));
+                if (!Connect) continue;
+                // Safe Solo Scrap would only save 5, so all 10 can only be saved by the insurance
+                yield return Stock(5);
+                Check($"{d.Name}: insurance turns on, as if it had been bought", () => { Insurance("TurnOnScrapInsurance"); return Insured() ? null : "it didn't"; });
+                yield return EveryoneDies(d.Name + ", insured");
+                Check($"{d.Name} in charge, insured: all the scrap is saved", () => Counts() == "10 scrap, 10 gear" ? null : Counts());
+                Check($"{d.Name}: the insurance was used up", () => Insured() ? "it's still on" : null);
             }
 
             int tv = Find("Television"), suit = Find("Hazard suit");
@@ -374,6 +395,8 @@ namespace FiringTeamWipePatcher
             Check("turning it off puts every patch back", () => Deciders.SwitchedOff.Any() ? "some are still off"
                 : Deciders.All.Where(Deciders.Supported).FirstOrDefault(d => !PatchesOn(d))?.Name);
             Check("and they're all in their original order", PatchOrder.Difference);
+            if (Connect) Check("turning it off undoes both connections", () => new[] { "LCNoPropsLost", "butterystancakes.lethalcompany.safesoloscrap" }
+                .FirstOrDefault(o => Connections.RunsFirst(o, InsuranceId)));
             Settings.Enabled.Value = true;
             foreach (When when in Enum.GetValues(typeof(When)))
                 Check($"{when}: turning it on again leaves only the mod in charge on", () => OnlyThisIsOn(Deciders.InCharge(when)));

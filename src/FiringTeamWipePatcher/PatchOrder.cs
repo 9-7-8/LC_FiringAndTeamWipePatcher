@@ -49,8 +49,9 @@ namespace FiringTeamWipePatcher
             return places.Count == 0 ? "no order was remembered" : null;
         }
 
-        /// <summary>The patch, ready to go back in its original place.</summary>
-        internal static HarmonyMethod PutBack(MethodBase method, string kind, Patch patch)
+        /// <summary>The patch, ready to go back in its original place. With runBefore, it also runs before that mod's patches,
+        /// even if it didn't originally (see Connections).</summary>
+        internal static HarmonyMethod PutBack(MethodBase method, string kind, Patch patch, string runBefore = null)
         {
             var back = new HarmonyMethod(patch.PatchMethod) { priority = patch.priority, before = patch.before, after = patch.after };
             if (!places.TryGetValue((method, kind), out var list)) return back;
@@ -69,6 +70,11 @@ namespace FiringTeamWipePatcher
             var after = mine.After ?? new string[0];
             back.before = before.Union(later.Except(after)).ToArray();
             back.after = after.Union(earlier.Except(before)).ToArray();
+            if (runBefore != null)
+            {
+                back.before = back.before.Union(new[] { runBefore }).ToArray();
+                back.after = back.after.Where(o => o != runBefore).ToArray();
+            }
             return back;
         }
     }

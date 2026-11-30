@@ -1,14 +1,15 @@
 #!/bin/sh
 # Runs the game test: starts Lethal Company through Steam with a test profile, waits for the mod to write its results and
 # quit, then prints them. Make the profile with make_test_profile.py first.
-# Usage: sh tools/selftest.sh alone|control|each|noinsurance
+# Usage: sh tools/selftest.sh alone|control|each|noinsurance|connect
 #   alone: only this mod and what it needs. It has to match the normal game
 #   control: every mod, with our patches off. It shows what they do by themselves
 #   each: every mod, with each one put in charge in turn
+#   connect: every mod, with only LCNoPropsLost and Safe Solo Scrap put in charge, before and after insurance is bought
 #   noinsurance: without Scrap Insurance, with only LCNoPropsLost and Safe Solo Scrap put in charge
 # It never runs while the game is open, or with less than 5.5 GB of memory free. The whole save folder is copied first
 # (save_guard.py). Once the game has closed, the player's own files are put back if they changed.
-case "$1" in alone|control|each|noinsurance) ;; *) echo "Use alone, control, each or noinsurance."; exit 2;; esac
+case "$1" in alone|control|each|noinsurance|connect) ;; *) echo "Use alone, control, each, noinsurance or connect."; exit 2;; esac
 PROFILE="FTWP-All"; [ "$1" = "alone" ] && PROFILE="FTWP-Alone"; [ "$1" = "noinsurance" ] && PROFILE="FTWP-NoInsurance"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 BASE="$(cygpath -u "$APPDATA")/Thunderstore Mod Manager/DataFolder/LethalCompany/profiles/$PROFILE"
@@ -31,8 +32,11 @@ python -I "$REPO/tools/save_guard.py" selftest > "$OUT/save-guard-selftest.txt" 
 python -I "$REPO/tools/save_guard.py" before "$(cygpath -w "$OUT/saves-before")" || { echo "Couldn't copy the saves: not starting."; exit 4; }
 cp "$DLL" "$BASE/BepInEx/plugins/FiringTeamWipePatcher/" && cmp -s "$DLL" "$BASE/BepInEx/plugins/FiringTeamWipePatcher/FiringTeamWipePatcher.dll" || exit 2
 rm -f "$RESULTS" "$BASE/BepInEx/LogOutput.log"
+# every run starts with default settings, as if the profile were new. Only ever in a test profile
+case "$PROFILE" in FTWP-*) ;; *) echo "$PROFILE isn't a test profile."; exit 2;; esac
+rm -rf "$BASE/BepInEx/config" && mkdir "$BASE/BepInEx/config" || exit 2
 
-FLAGS="--ftwp-selftest"; [ "$1" = "control" ] && FLAGS="$FLAGS --ftwp-control"; [ "$1" = "alone" ] && FLAGS="$FLAGS --ftwp-alone"; [ "$1" = "noinsurance" ] && FLAGS="$FLAGS --ftwp-transpilers"
+FLAGS="--ftwp-selftest"; [ "$1" = "control" ] && FLAGS="$FLAGS --ftwp-control"; [ "$1" = "alone" ] && FLAGS="$FLAGS --ftwp-alone"; [ "$1" = "noinsurance" ] && FLAGS="$FLAGS --ftwp-transpilers"; [ "$1" = "connect" ] && FLAGS="$FLAGS --ftwp-connect"
 echo "Starting Lethal Company ($PROFILE, $1)..."
 # from outside this folder: Steam can stay open, and Windows can't rename the folder it was started from
 cd / || exit 2
