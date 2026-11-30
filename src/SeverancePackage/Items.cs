@@ -24,7 +24,7 @@ namespace SeverancePackage
             inCupboard.Clear();
             inCupboard.UnionWith(Cupboard.Shown());
             // Scrap Insurance ends in a postfix, before the clean-up, so check it now
-            insured = !fired && insurance != null && (bool)insurance.Invoke(null, null);
+            insured = !fired && Ask(insurance);
             active = true;
         }
         static void End() { active = false; lost.Clear(); }
@@ -74,6 +74,19 @@ namespace SeverancePackage
             insurance = Find("com.github.WhiteSpike.ScrapInsurance", "ScrapInsurance.Misc.ScrapInsuranceBehaviour", "GetScrapInsuranceStatus");
         }
 
+        /// <summary>Asks another mod's method. If it goes wrong, that's logged and the answer is no, because an error here
+        /// would stop the round from ending.</summary>
+        static bool Ask(System.Reflection.MethodInfo method, params object[] with)
+        {
+            if (method == null) return false;
+            try { return (bool)method.Invoke(null, with); }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogError($"{method.DeclaringType}.{method.Name} went wrong, so it can't save scrap: {e.InnerException ?? e}");
+                return false;
+            }
+        }
+
         static System.Reflection.MethodInfo Find(string guid, string type, string method)
         {
             if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(guid, out var info)) return null;
@@ -86,7 +99,7 @@ namespace SeverancePackage
         /// <summary>Asks Lategame Upgrades directly. An item that's still here isn't proof that Scrap Keeper saved it: some
         /// mods tell the game that nobody died, which saves everything.</summary>
         static bool ScrapKeeperSaves(GrabbableObject item) => scrapKeeper != null && Rules.ScrapKeeperHelps.Value
-            && item.itemProperties.isScrap && (bool)scrapKeeper.Invoke(null, new object[] { item });
+            && item.itemProperties.isScrap && Ask(scrapKeeper, item);
 
         /// <summary>Removes items that rolled "lose" but are still here, whichever mod saved them. The
         /// game never takes gear then, so gear is always removed here.</summary>

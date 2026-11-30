@@ -34,6 +34,12 @@ namespace SeverancePackage
 
         internal static void Start()
         {
+            // in the control run too. If this can't be done, the exception stops the test from starting
+            var harmony = new HarmonyLib.Harmony(Plugin.Guid + ".selftest");
+            var skip = new HarmonyLib.HarmonyMethod(typeof(SelfTest), nameof(Skip)) { priority = HarmonyLib.Priority.First };
+            foreach (var (type, method) in new[] { (typeof(HUDManager), "SetPlayerLevel"), (typeof(GameNetworkManager), "SaveLocalPlayerValues") })
+                harmony.Patch(HarmonyLib.AccessTools.Method(type, method) ?? throw new MissingMethodException(type.Name, method), prefix: skip);
+
             var go = new GameObject("SeverancePackage.SelfTest") { hideFlags = HideFlags.HideAndDontSave };
             Object.DontDestroyOnLoad(go);
             var runner = go.AddComponent<Runner>();
@@ -44,6 +50,9 @@ namespace SeverancePackage
             runner.StartCoroutine(Guard());
             runner.StartCoroutine(Watchdog());
         }
+
+        /// <summary>Test deaths mustn't change the player's real XP.</summary>
+        static bool Skip() => false;
 
         static IEnumerator Watchdog()
         {
