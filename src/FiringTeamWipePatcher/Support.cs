@@ -1,0 +1,115 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using BepInEx;
+using UnityEngine;
+
+namespace FiringTeamWipePatcher
+{
+    /// <summary>Tells the host who's in charge, and warns about mods we don't support. Unsupported mods' patches and settings
+    /// are never changed, unless someone changes a setting at the terminal. It doesn't blame a mod without proof.</summary>
+    internal static class Support
+    {
+        static readonly List<string> warnings = new List<string>();
+        static readonly Queue<(string text, bool warning)> toShow = new Queue<(string, bool)>();
+
+        /// <summary>For the first page of the menu.</summary>
+        internal static IEnumerable<string> Warnings => warnings;
+
+        internal static void Warn(string text)
+        {
+            if (warnings.Contains(text)) return; // once for each lobby
+            warnings.Add(text);
+            toShow.Enqueue((text, true));
+            Plugin.Log.LogWarning(text);
+        }
+
+        static void Tell(string text)
+        {
+            toShow.Enqueue((text, false));
+            Plugin.Log.LogInfo(text);
+        }
+
+        internal static void NewLobby()
+        {
+            warnings.Clear();
+            toShow.Clear();
+            if (Safety.Off != null) Warn(Safety.Off);
+            else foreach (var owner in Deciders.Failed.Select(f => f.owner).Distinct())
+                Warn($"Some of {NameOf(owner)}'s patches couldn't be switched, so mods might conflict. Restart the game, and check the log.");
+        }
+
+        static string NameOf(string owner) => Deciders.All.FirstOrDefault(d => d.Owner == owner)?.Name ?? owner;
+
+        /// <summary>Shows messages on the host's screen. It doesn't use any patches, so it still works if ours couldn't be added.</summary>
+        internal static IEnumerator ShowWarnings()
+        {
+            StartOfRound lobby = null;
+            while (true)
+            {
+                yield return new WaitForSecondsRealtime(2f);
+                var ship = StartOfRound.Instance;
+                if (ship == null || ship.localPlayerController == null || HUDManager.Instance == null) continue;
+                if (ship != lobby) // a new lobby, and the player is in the ship
+                {
+                    lobby = ship;
+                    if (Safety.Off != null) NewLobby(); // our lobby patch isn't there to do this
+                    yield return new WaitForSecondsRealtime(8f); // after the game's own opening messages
+                    continue;
+                }
+                if (!Settings.IsHost || toShow.Count == 0 || ship.firingPlayersCutsceneRunning || ship.localPlayerController.isPlayerDead) continue;
+                var (text, warning) = toShow.Dequeue();
+                if (text.Length > 170) text = text.Substring(0, 167) + "...";
+                HUDManager.Instance.DisplayTip(Plugin.Name, text, warning);
+                yield return new WaitForSecondsRealtime(8f); // one at a time
+            }
+        }
+
+        /// <summary>We've read what these plugins' patches do here. They aren't in charge of an event, and they don't need a warning.
+        /// Add a plugin only after reading it.</summary>
+        static readonly HashSet<string> Read = new HashSet<string>
+        {
+            "com.malco.lethalcompany.moreshipupgrades", "com.github.WhiteSpike.ScrapInsurance", "ShaosilGaming.GeneralImprovements",
+            "ScienceBird.ScienceBirdTweaks", "ScienceBird.UniversalRadar", "zigzag.SelfSortingStorage",
+            "butterystancakes.lethalcompany.butteryfixes", "butterystancakes.lethalcompany.butterybalance", "mattymatty.MattyFixes",
+            "consequential.Oxygen", "TestAccount666.TestAccountCore", "Snowlance.LethalWashing", "Snowlance.SnowyLib",
+            "nine78.companyrnd", "nine78.pegasusinajar",
+        };
+
+        /// <summary>Mods we don't support that could change what's lost. Any kind of patch counts on the two methods that remove
+        /// things. Elsewhere, only patches that rewrite or can skip the game's code count, because many mods use those methods for
+        /// things like saving, and too many warnings would be ignored.</summary>
+        internal static List<PluginInfo> NotSupported()
+        {
+            var found = new List<PluginInfo>();
+            foreach (var method in new[] { Deciders.EndOfRound, Deciders.Furniture, Deciders.ResetShip, Deciders.FiredSequence, Deciders.SavedValues, Deciders.Unlockables })
+                foreach (var (patch, kind) in Deciders.PatchesOn(method))
+                {
+                    bool changesCode = kind == Deciders.Kind.Transpiler || (kind == Deciders.Kind.Prefix && patch.PatchMethod.ReturnType == typeof(bool));
+                    if (!changesCode && method != Deciders.EndOfRound && method != Deciders.Furniture) continue;
+                    if (patch.owner.StartsWith(Plugin.Guid) || Deciders.All.Any(d => d.Owner == patch.owner && Deciders.Supported(d))) continue;
+                    var mod = OtherMods.PluginOf(patch);
+                    if (mod == null || Read.Contains(mod.Metadata.GUID) || found.Contains(mod)) continue;
+                    found.Add(mod);
+                }
+            return found;
+        }
+
+        /// <summary>Host only, when a lobby starts. By itself, or with nothing to work with, this mod says nothing.</summary>
+        internal static void CheckMods()
+        {
+            if (Safety.Off != null) return;
+            var working = new List<string>();
+            foreach (When when in System.Enum.GetValues(typeof(When)))
+            {
+                var mods = Deciders.For(when);
+                if (mods.Count < 2 || !Settings.Enabled.Value) continue;
+                working.Add($"{(when == When.Fired ? "When you're fired" : "When everyone dies")}, {Deciders.InCharge(when).Name} is in charge.");
+            }
+            if (working.Count > 0) Tell(string.Join(" ", working) + " To switch, type firing at the terminal.");
+            var unsupported = NotSupported();
+            if (unsupported.Count > 0)
+                Warn($"Not supported: {string.Join(", ", unsupported.Select(m => m.Metadata.Name))}. They might conflict with other mods. We haven't switched off their patches.");
+        }
+    }
+}

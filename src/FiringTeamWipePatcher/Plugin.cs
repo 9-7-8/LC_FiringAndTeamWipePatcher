@@ -1,0 +1,90 @@
+using System;
+using System.Collections;
+using BepInEx;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using HarmonyLib;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace FiringTeamWipePatcher
+{
+    internal enum Access { Off, HostOnly, Everyone }
+    internal enum When { EveryoneDied, Fired }
+
+    internal class Runner : MonoBehaviour { }
+
+    /// <summary>Makes other mods that change what's lost when everyone dies, or when the crew is fired, work together. It has no
+    /// rules of its own, and does nothing without those mods.</summary>
+    [BepInPlugin(Guid, Name, Version)]
+    [BepInDependency("WhiteSpike.InteractiveTerminalAPI")]
+    public class Plugin : BaseUnityPlugin
+    {
+        public const string Guid = "nine78.firingteamwipepatcher", Name = "Firing & Team Wipe Patcher", Version = "0.1.0";
+        internal static ManualLogSource Log;
+
+        void Awake()
+        {
+            Log = Logger;
+            Settings.Bind(Config);
+            Safety.Setup(new Harmony(Guid));
+            Menu.Register(); // even if it's off, because the menu says why
+            // the game destroys the object this plugin is on, so this needs its own
+            var go = new GameObject("FiringTeamWipePatcher.Runner") { hideFlags = HideFlags.HideAndDontSave };
+            DontDestroyOnLoad(go);
+            go.AddComponent<Runner>().StartCoroutine(Support.ShowWarnings());
+            Log.LogInfo($"{Name} {Version} loaded");
+        }
+    }
+
+    internal static class Settings
+    {
+        internal static ConfigEntry<string> Died, Fired, Pin;
+        internal static ConfigEntry<bool> RequirePin, OnlyAtStartOfRun, Enabled;
+        internal static ConfigEntry<Access> Terminal;
+
+        internal static void Bind(ConfigFile c)
+        {
+            const string InCharge = "Which supported mod is in charge, by its Harmony name. The terminal sets this. If it's empty, or that mod isn't installed, the supported mod meant to keep the most is in charge.";
+            Enabled = c.Bind("General", "Enabled", true, "Switch off conflicting patches while the game is running. Turning this off puts them back.");
+            Died = c.Bind("In charge", "WhenEveryoneDies", "", InCharge);
+            Fired = c.Bind("In charge", "WhenFired", "", InCharge);
+            Terminal = c.Bind("Terminal", "Access", Access.HostOnly, "Who can change things at the ship's terminal: Off, HostOnly or Everyone.");
+            RequirePin = c.Bind("Terminal", "RequirePin", false, "Ask for the PIN before anything can be changed at the terminal.");
+            Pin = c.Bind("Terminal", "Pin", "0000", "The PIN, if RequirePin is on. Digits only. Everyone knows the default, so change it.");
+            OnlyAtStartOfRun = c.Bind("Terminal", "OnlyAtStartOfRun", false, "Only let the terminal change things at the start of a run: in orbit, before the first day has passed.");
+            foreach (ConfigEntryBase e in new ConfigEntryBase[] { Enabled, Died, Fired }) OnChange(e);
+        }
+
+        static void OnChange(ConfigEntryBase e) => e.ConfigFile.SettingChanged += (_, change) =>
+        {
+            if (change.ChangedSetting == e) Safety.Try("changing " + e.Definition.Key, () => { Deciders.Apply(); Net.SendChoices(); });
+        };
+
+        internal static ConfigEntry<string> InCharge(When when) => when == When.Fired ? Fired : Died;
+
+        internal static bool IsHost => NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer;
+        internal static bool InLobby => NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
+
+        /// <summary>An event may be happening, so nothing can change now.</summary>
+        internal static bool Busy => StartOfRound.Instance != null && (StartOfRound.Instance.firingPlayersCutsceneRunning || StartOfRound.Instance.shipIsLeaving);
+
+        internal static bool StartOfRun => StartOfRound.Instance != null && StartOfRound.Instance.inShipPhase
+            && StartOfRound.Instance.gameStats.daysSpent == 0 && TimeOfDay.Instance != null && TimeOfDay.Instance.timesFulfilledQuota == 0;
+    }
+
+    // Every mod has loaded by the time the main menu opens
+    [HarmonyPatch(typeof(MenuManager), "Start")]
+    internal static class MenuPatch { static void Postfix() { if (!Settings.InLobby) Deciders.Apply(); } }
+
+    [HarmonyPatch(typeof(StartOfRound), "Awake")]
+    internal static class NewLobbyPatch { static void Postfix() { Options.NewLobby(); Support.NewLobby(); } }
+
+    // some mods add patches as a lobby starts, so look again
+    [HarmonyPatch(typeof(StartOfRound), "Start")]
+    internal static class LobbyPatch
+    {
+        [HarmonyPriority(Priority.Last)]
+        static void Postfix() { if (Settings.IsHost) { Deciders.Apply(); Support.CheckMods(); } }
+    }
+}
