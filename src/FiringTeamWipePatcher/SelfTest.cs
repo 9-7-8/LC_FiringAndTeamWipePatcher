@@ -190,6 +190,9 @@ namespace FiringTeamWipePatcher
             TimeOfDay.Instance.UpdateProfitQuotaCurrentTime();
         }
 
+        /// <summary>The round's seed, saved after landing. It can be different by the time the test checks what's left.</summary>
+        static int seed;
+
         /// <summary>Lands, then kills the only player, and lets the game do the rest.</summary>
         static IEnumerator EveryoneDies(string what)
         {
@@ -206,6 +209,7 @@ namespace FiringTeamWipePatcher
             Check(what + ": landed", () => Ship.shipHasLanded ? null : "it didn't land");
             yield return new WaitForSecondsRealtime(4f);
             string before = Counts();
+            seed = Ship.randomMapSeed;
             bool died = false;
             Ship.allowLocalPlayerDeath = true;
             Ship.localPlayerController.KillPlayer(Vector3.zero);
@@ -214,7 +218,7 @@ namespace FiringTeamWipePatcher
             yield return Until(() => Ship.inShipPhase && !Ship.localPlayerController.isPlayerDead, 180f);
             yield return new WaitForSecondsRealtime(12f);
             Check(what + ": the round finished, and the player is alive in orbit", () => Ship.inShipPhase && !Ship.localPlayerController.isPlayerDead ? null : "no");
-            Note($"{what}: {before} before, {Counts()} after");
+            Note($"{what}: {before} before, {Counts()} after. Seed {seed}{(Ship.randomMapSeed == seed ? "" : $", and then {Ship.randomMapSeed}")}");
         }
 
         static IEnumerator GetFired(string what)
@@ -457,7 +461,14 @@ namespace FiringTeamWipePatcher
             long first = timer.ElapsedMilliseconds;
             timer.Restart();
             Options.ForMenu();
-            Note($"building the menu took {first} ms, then {timer.ElapsedMilliseconds} ms, for {copy.Count} lines");
+            long second = timer.ElapsedMilliseconds;
+            timer.Restart();
+            Support.NotSupported();
+            long unsupported = timer.ElapsedMilliseconds;
+            timer.Restart();
+            OtherMods.LookAgain();
+            OtherMods.Find();
+            Note($"building the menu took {first} ms, then {second} ms, for {copy.Count} lines. Looking for unsupported mods took {unsupported} ms, and finding settings took {timer.ElapsedMilliseconds} ms");
             string before = string.Join("\n", copy.Select(o => o.Id + o.Value));
             Menu.Source = () => copy;
             Check("every page of the real menu can be opened and read", ReadPages);
@@ -532,7 +543,7 @@ namespace FiringTeamWipePatcher
         /// saving everything. The dead player's body counts as scrap and can come anywhere in the list, so it can use any of the next 11.</summary>
         static List<int> Rolls(float chance)
         {
-            var random = new System.Random(Ship.randomMapSeed + 369);
+            var random = new System.Random(seed + 369);
             var saved = Enumerable.Range(0, 12).Select(_ => random.NextDouble()).Skip(1).Select(n => n >= 1f - chance).ToList();
             return saved.Select(body => saved.Count(s => s) - (body ? 1 : 0)).Distinct().ToList();
         }

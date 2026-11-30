@@ -92,6 +92,16 @@ namespace FiringTeamWipePatcher
             @"\b(get|gets|getting|got|being|been|be|are|is|after|when|you're)\s+fired\b|\b(all|every)\s*(the\s+)?(players?|crew)\s+(are\s+|is\s+|have\s+|has\s+)?(dead|dies?|died)\b|\beverybody\s+dies\b|\beveryone\s+(dies|is\s+dead)\b|\b(full|entire|whole)\s+crew\s+(dies|is\s+lost)\b|\b(team|squad|crew)[\s-]*wipe\b|\bquota\s+failure\b",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+        /// <summary>A setting's wording doesn't change, and searching thousands of them takes a noticeable moment, so this is only done once for each.</summary>
+        static readonly Dictionary<ConfigEntryBase, bool> searched = new Dictionary<ConfigEntryBase, bool>();
+
+        static bool IsAboutLosing(ConfigEntryBase e)
+        {
+            if (!searched.TryGetValue(e, out bool about))
+                searched[e] = about = AboutLosing.IsMatch($"{e.Definition.Section}\n{e.Definition.Key}\n{e.Description?.Description}");
+            return about;
+        }
+
         /// <summary>If a mod that patches this code has more settings than this, most probably aren't about it. Only the ones that match by their wording are shown.</summary>
         const int FewSettings = 20;
 
@@ -162,7 +172,7 @@ namespace FiringTeamWipePatcher
                 {
                     if (mod.Metadata.GUID == RnD && e.Definition.Key == "KeepCosmetics") continue;
                     var known = KnownAt(mod, e);
-                    if (known != null || all || AboutLosing.IsMatch($"{e.Definition.Section}\n{e.Definition.Key}\n{e.Description?.Description}"))
+                    if (known != null || all || IsAboutLosing(e))
                         found.Add(new Found { Mod = mod, Entry = e, Known = known });
                 }
             }
