@@ -178,7 +178,8 @@ namespace FiringTeamWipePatcher
         }
 
         /// <summary>Host only. KeepFurniture stops these from being deleted from the save. The game only saves its list of what's
-        /// owned if it isn't empty, so if everything was lost, it would all come back after a reload. And if something lost has
+        /// owned if it isn't empty, so an old list could bring things back after a reload. The Orange suit seems to always be on
+        /// it, so this probably needs another mod to change that. And if something lost has
         /// been moved, buying it again would put it back in its old spot. The ES3Settings version of DeleteKey isn't patched.</summary>
         static void SaveOwned(StartOfRound ship, bool furniture, bool suits, bool upgrades)
         {

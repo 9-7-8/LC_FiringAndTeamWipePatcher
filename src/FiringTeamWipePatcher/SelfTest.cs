@@ -1045,8 +1045,13 @@ namespace FiringTeamWipePatcher
                     return ES3.KeyExists("ShipUnlockMoved_Television", save) == (tvs == 1) ? null : tvs == 1 ? "the Television's spot is gone" : "the Television's old spot is still saved";
                 });
             }
-            // everything was just lost. With only a TV left to lose, the saved list ends up empty. The game never saves an empty
-            // list, and KeepFurniture stops the old one from being deleted, so without our code the TV would come back after a reload
+            // everything was just lost, so a TV is the only thing left to lose. The Orange suit seems to always be on the saved list
+            // (the game never clears a suit's moved or in storage mark), so the list probably isn't empty in normal play. This
+            // clears its marks to test a list that really is empty, in case another mod does the same, then puts them back
+            var orange = Unlockables[0];
+            var marks = (orange.hasBeenUnlockedByPlayer, orange.hasBeenMoved, orange.inStorage);
+            Note($"{orange.unlockableName}: owned {marks.hasBeenUnlockedByPlayer}, moved {marks.hasBeenMoved}, in storage {marks.inStorage}, comes with the ship {orange.alreadyUnlocked}");
+            orange.hasBeenUnlockedByPlayer = orange.hasBeenMoved = orange.inStorage = false;
             Settings.Fired.Value = "PixL.KeepFurniture";
             Settings.Separately.Value = "fired.furniture=lost";
             const string last = "the only thing left is lost";
@@ -1066,6 +1071,8 @@ namespace FiringTeamWipePatcher
             yield return new WaitForSecondsRealtime(1f);
             Check($"{last}: the Television is gone, and wouldn't come back after a reload", () => Copies(tv) > 0 || Unlockables[tv].hasBeenUnlockedByPlayer ? "it's still here"
                 : ES3.KeyExists("UnlockedShipObjects", save) && ES3.Load<int[]>("UnlockedShipObjects", save).Contains(tv) ? "it would come back" : null);
+            Check($"{last}: the list really was empty, so it was deleted", () => ES3.KeyExists("UnlockedShipObjects", save) ? "it has " + string.Join(", ", ES3.Load<int[]>("UnlockedShipObjects", save)) : null);
+            (orange.hasBeenUnlockedByPlayer, orange.hasBeenMoved, orange.inStorage) = marks;
 
             Settings.Separately.Value = "";
             Settings.Fired.Value = "";
