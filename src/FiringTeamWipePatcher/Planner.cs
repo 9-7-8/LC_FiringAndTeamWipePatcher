@@ -25,6 +25,8 @@ namespace FiringTeamWipePatcher
         public string Page { get; set; }
         /// <summary>"tested" if its patches have been switched off and put back in a game test.</summary>
         public string Off { get; set; }
+        /// <summary>How guests get its settings, unless a setting has its own (see RosterSetting.Guests).</summary>
+        public string Guests { get; set; }
     }
 
     internal class RosterLine
@@ -87,6 +89,11 @@ namespace FiringTeamWipePatcher
         public string Unit { get; set; }
         public string Label { get; set; }
         public string Note { get; set; }
+        /// <summary>"host": only the host's game uses it. "synced": its mod sends it to guests. "send": we have to (GuestSettings.cs).
+        /// Null: we don't know.</summary>
+        public string Guests { get; set; }
+        /// <summary>The mod only reads this as a lobby starts, so its code for that has to run again (OtherMods.Use).</summary>
+        public string Again { get; set; }
         /// <summary>From reading its code, it's used when the event happens, so a change works in the lobby.</summary>
         public bool Live { get; set; }
         /// <summary>Methods (Type|Method) whose transpilers read it, so they have to be rebuilt after a change.</summary>

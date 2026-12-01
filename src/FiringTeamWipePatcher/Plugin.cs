@@ -35,6 +35,7 @@ namespace FiringTeamWipePatcher
             var runner = go.AddComponent<Runner>();
             runner.StartCoroutine(Support.ShowWarnings());
             runner.StartCoroutine(Splitting.Watch());
+            runner.StartCoroutine(GuestSettings.Watch());
             if (SelfTest.Wanted) SelfTest.Start(runner);
             Log.LogInfo($"{Name} {Version} loaded");
         }
@@ -79,16 +80,24 @@ namespace FiringTeamWipePatcher
 
     // Every mod has loaded by the time the main menu opens
     [HarmonyPatch(typeof(MenuManager), "Start")]
-    internal static class MenuPatch { static void Postfix() { if (!Settings.InLobby) Deciders.Apply(); } }
+    internal static class MenuPatch { static void Postfix() { if (!Settings.InLobby) { GuestSettings.PutAllBack(); Deciders.Apply(); } } }
 
     [HarmonyPatch(typeof(StartOfRound), "Awake")]
-    internal static class NewLobbyPatch { static void Postfix() { Options.NewLobby(); Support.NewLobby(); } }
+    internal static class NewLobbyPatch
+    {
+        static void Postfix(StartOfRound __instance)
+        {
+            OtherMods.GamesPlanet = __instance.defaultPlanet;
+            Options.NewLobby();
+            Support.NewLobby();
+        }
+    }
 
     // some mods add patches as a lobby starts, so look again
     [HarmonyPatch(typeof(StartOfRound), "Start")]
     internal static class LobbyPatch
     {
         [HarmonyPriority(Priority.Last)]
-        static void Postfix() { if (Settings.IsHost) { Deciders.Apply(); Support.CheckMods(); } }
+        static void Postfix() { if (Settings.IsHost) { Deciders.Apply(); Support.CheckMods(); OtherMods.LookAgain(); GuestSettings.WatchChanges(); } }
     }
 }

@@ -8,6 +8,7 @@
     "off = 'tested' means its patches have been switched off and put back in a game test (runs 6 to 12). Only those mods are ever switched off, and any other mod that can decide an event blocks its choices. normal_game (below) = whether switching off every supported mod for that event is tested.",
     "fix = with that other mod installed, this one only works with our fix for these exact plugin versions (Connections.cs). With any other version, don't offer it. Without 'with', it always needs the fix.",
     "split = our code lets this line be chosen by itself, for this exact plugin version (Splitting.cs). tested = which mods have passed a game test deciding the rest, or 'normal game'.",
+    "guests (for a mod, or one of its settings) = 'host' if only the host's game uses it, 'synced' if its mod sends it to guests, or 'send' if we have to. From reading the code. If it's missing, the menu says it might not change for guests. again = its mod's code (class|method) to run again after a change.",
     "{value} in a choice's text is replaced by the mod's real setting, so the text is never out of date. set = the settings that choice needs. settings = the ones people can change. unit = 'fraction' if 1 means 100%, or 'percent'. start = the amount to start from if the current one would give a different choice.",
     "and = more text if another setting changes the result ('is' or 'not' says when). text = what to show for this mod instead of the choice's text.",
     "Two mods can only share a choice if their results are the same. A choice with fewer 'set' values is used for a mod's current settings only if none with more fits.",
@@ -19,29 +20,29 @@
     "KeepScrap": { "plugin": "KeepScrap", "harmony": "KeepScrap", "page": "Dammsugare/KeepScrap", "off": "tested" },
     "LCNoPropsLost": { "plugin": "LCNoPropsLost", "page": "guy7cc/LCNoPropsLost", "off": "tested" },
     "DontLoseAllScrap": { "plugin": "Jacobmpp.DontLoseAllScrap", "page": "Jacobmpp/DontLoseAllScrap" },
-    "ConfigurableWipe": { "plugin": "Exund.ConfigurableWipe", "page": "Exund/ConfigurableWipe" },
-    "Enhancer": { "plugin": "mom.llama.enhancer", "page": "Mom_Llama/Lethal_Company_Enhancer" },
-    "ScrapLossBalancer": { "plugin": "ascendtv.lethal.ScrapLossBalancer", "page": "ascendtv/ScrapLossBalancer", "off": "tested" },
-    "SaveOurLoot": { "plugin": "MrHydralisk.SaveOurLoot", "harmony": "LethalCompany.MrHydralisk.SaveOurLoot", "page": "MrHydralisk/SaveOurLoot", "off": "tested" },
-    "SafeSoloScrap": { "plugin": "butterystancakes.lethalcompany.safesoloscrap", "page": "ButteryStancakes/SafeSoloScrap", "off": "tested" },
+    "ConfigurableWipe": { "plugin": "Exund.ConfigurableWipe", "page": "Exund/ConfigurableWipe", "guests": "host" },
+    "Enhancer": { "plugin": "mom.llama.enhancer", "page": "Mom_Llama/Lethal_Company_Enhancer", "guests": "synced" },
+    "ScrapLossBalancer": { "plugin": "ascendtv.lethal.ScrapLossBalancer", "page": "ascendtv/ScrapLossBalancer", "off": "tested", "guests": "host" },
+    "SaveOurLoot": { "plugin": "MrHydralisk.SaveOurLoot", "harmony": "LethalCompany.MrHydralisk.SaveOurLoot", "page": "MrHydralisk/SaveOurLoot", "off": "tested", "guests": "host" },
+    "SafeSoloScrap": { "plugin": "butterystancakes.lethalcompany.safesoloscrap", "page": "ButteryStancakes/SafeSoloScrap", "off": "tested", "guests": "host" },
     "PreventLoosingScrap": { "plugin": "PreventLoosingScrap", "page": "neahyu_friends/PreventLoosingScrap", "off": "tested" },
-    "SimpleTeamLives": { "plugin": "jacob.SimpleTeamLives", "page": "Rudeman/SimpleTeamLives" },
-    "CupboardWipeProtection": { "plugin": "cupboardwipeprotection.plugin", "page": "TheWilczur/CupboardWipeProtection" },
+    "SimpleTeamLives": { "plugin": "jacob.SimpleTeamLives", "page": "Rudeman/SimpleTeamLives", "guests": "synced" },
+    "CupboardWipeProtection": { "plugin": "cupboardwipeprotection.plugin", "page": "TheWilczur/CupboardWipeProtection", "guests": "host" },
     "SaveShipItemsOnDeath": { "plugin": "Kirpichyov.SaveShipItemsOnDeath", "page": "Kirpichyov/SaveShipItemsOnDeath" },
     "LethalUtilities": { "plugin": "Kyxino.LethalUtils", "page": "kyxino/LethalUtilities" },
-    "ScienceBird": { "plugin": "ScienceBird.ScienceBirdTweaks", "page": "ScienceBird/ScienceBird_Tweaks" },
-    "LethalWashing": { "plugin": "Snowlance.LethalWashing", "page": "Snowlance/LethalWashing" },
+    "ScienceBird": { "plugin": "ScienceBird.ScienceBirdTweaks", "page": "ScienceBird/ScienceBird_Tweaks", "guests": "host" },
+    "LethalWashing": { "plugin": "Snowlance.LethalWashing", "page": "Snowlance/LethalWashing", "guests": "host" },
     "Remnants": { "plugin": "KawaiiBone.Remnants", "page": "KawaiiBone/Remnants" },
-    "LGU": { "plugin": "com.malco.lethalcompany.moreshipupgrades", "page": "malco/Lategame_Upgrades" },
-    "ScrapInsurance": { "plugin": "com.github.WhiteSpike.ScrapInsurance", "page": "WhiteSpike/Scrap_Insurance" },
-    "SelfSortingStorage": { "plugin": "zigzag.SelfSortingStorage", "page": "Zigzag/SelfSortingStorage" },
-    "ShipInventory": { "plugin": "ShipInventory", "page": "WarperSan/ShipInventory" },
-    "ShipInventoryUpdated": { "plugin": "org.lethalcompanymodding.shipinventoryupdated", "page": "LethalCompanyModding/ShipInventoryUpdated" },
+    "LGU": { "plugin": "com.malco.lethalcompany.moreshipupgrades", "page": "malco/Lategame_Upgrades", "guests": "synced" },
+    "ScrapInsurance": { "plugin": "com.github.WhiteSpike.ScrapInsurance", "page": "WhiteSpike/Scrap_Insurance", "guests": "synced" },
+    "SelfSortingStorage": { "plugin": "zigzag.SelfSortingStorage", "page": "Zigzag/SelfSortingStorage", "guests": "host" },
+    "ShipInventory": { "plugin": "ShipInventory", "page": "WarperSan/ShipInventory", "guests": "synced" },
+    "ShipInventoryUpdated": { "plugin": "org.lethalcompanymodding.shipinventoryupdated", "page": "LethalCompanyModding/ShipInventoryUpdated", "guests": "synced" },
     "GeneralImprovements": { "plugin": "ShaosilGaming.GeneralImprovements", "page": "ShaosilGaming/GeneralImprovements" },
-    "CompanyRnD": { "plugin": "nine78.companyrnd", "page": "9_7_8/CompanyRnD" },
+    "CompanyRnD": { "plugin": "nine78.companyrnd", "page": "9_7_8/CompanyRnD", "guests": "host" },
     "KeepFurniture": { "plugin": "PixL.KeepFurniture", "page": "PixL/KeepFurniture", "off": "tested" },
-    "PersistentPurchasesRewritten": { "plugin": "PersistentPurchasesRewritten", "page": "Skydust/PersistentPurchasesRewritten", "off": "tested" },
-    "KeepUnlocks": { "plugin": "butterystancakes.lethalcompany.keepunlocks", "page": "ButteryStancakes/KeepUnlocks", "off": "tested" },
+    "PersistentPurchasesRewritten": { "plugin": "PersistentPurchasesRewritten", "page": "Skydust/PersistentPurchasesRewritten", "off": "tested", "guests": "host" },
+    "KeepUnlocks": { "plugin": "butterystancakes.lethalcompany.keepunlocks", "page": "ButteryStancakes/KeepUnlocks", "off": "tested", "guests": "host" },
     "PersistentPurchases": { "plugin": "PersistentPurchases", "page": "TheBeeTeam/PersistentPurchases" },
     "NoQuota": { "plugin": "alexthedragon.noquotamod", "page": "AlexTheDragonnn/NoQuota" }
   },
@@ -239,7 +240,7 @@
     },
     {
       "id": "wipe.rollover", "when": "wipe", "label": "Extra quota money carried over", "kind": "extras",
-      "by": [ { "mod": "GeneralImprovements", "status": "read", "settings": [ { "at": "Mechanics|QuotaRolloverSquadWipePenalty", "label": "Percent lost" } ], "why": "It only matters if AllowQuotaRollover is on. Only this setting's description has been read, not its code." } ]
+      "by": [ { "mod": "GeneralImprovements", "status": "read", "settings": [ { "at": "Mechanics|QuotaRolloverSquadWipePenalty", "guests": "host", "label": "Percent lost" } ], "why": "It only matters if AllowQuotaRollover is on. Only this setting's description has been read, not its code." } ]
     },
     {
       "id": "wipe.lives", "when": "wipe", "label": "Team lives", "kind": "extras",
@@ -320,7 +321,7 @@
       "by": [
         { "mod": "PersistentPurchasesRewritten", "status": "read", "settings": [ { "at": "General|KeepPlacement", "label": "Put it back where it was" } ] },
         { "mod": "KeepUnlocks", "status": "read", "settings": [ { "at": "Miscellaneous|AutoStore", "label": "Put it in storage" } ] },
-        { "mod": "GeneralImprovements", "status": "read", "settings": [ { "at": "Ship|SaveShipFurniturePlaces", "live": true, "rebuild": [ "GameNetworkManager|ResetSavedGameValues", "StartOfRound|ResetShipFurniture" ], "label": "Which furniture stays where it was" } ], "why": "Its patches have to be rebuilt after a change. That hasn't been tested with this mod in the game." }
+        { "mod": "GeneralImprovements", "status": "read", "settings": [ { "at": "Ship|SaveShipFurniturePlaces", "guests": "send", "live": true, "rebuild": [ "GameNetworkManager|ResetSavedGameValues", "StartOfRound|ResetShipFurniture" ], "label": "Which furniture stays where it was" } ], "why": "Its patches have to be rebuilt after a change. That hasn't been tested with this mod in the game." }
       ]
     },
     {
@@ -363,11 +364,11 @@
     },
     {
       "id": "fired.startingmoon", "when": "fired", "label": "The moon you start at", "kind": "extras",
-      "by": [ { "mod": "ScienceBird", "status": "read", "settings": [ { "at": "3. General Tweaks|Starting Moon", "label": "Moon" } ], "why": "It's also used for new saves, and needs LethalLevelLoader. Only its description has been read, so check when a change is used." } ]
+      "by": [ { "mod": "ScienceBird", "status": "read", "settings": [ { "at": "3. General Tweaks|Starting Moon", "guests": "send", "again": "StartingMoonPatch|OnStart", "label": "Moon" } ], "why": "It's also used for new saves, and needs LethalLevelLoader. When fired, every player's game goes to its own starting moon. It only reads this as a lobby starts, so we run that code again after a change. It's text, so the menu can't change it yet." } ]
     },
     {
       "id": "fired.lastsuit", "when": "fired", "label": "The suit each player is wearing", "kind": "extras",
-      "by": [ { "mod": "GeneralImprovements", "status": "read", "settings": [ { "at": "Mechanics|SavePlayerSuits", "label": "Remember it" } ], "why": "Its description says it's kept when the ship resets, but only in online lobbies. Its code for this hasn't been read." } ]
+      "by": [ { "mod": "GeneralImprovements", "status": "read", "settings": [ { "at": "Mechanics|SavePlayerSuits", "guests": "send", "rebuild": [ "UnlockableSuit|SwitchSuitClientRpc" ], "label": "Remember it" } ], "why": "Its description says it's kept when the ship resets, but only in online lobbies. It changes a game method on guests too, so they can use the suits the host sends when they join." } ]
     }
   ],
   "left_out": [

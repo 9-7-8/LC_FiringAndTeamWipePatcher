@@ -102,6 +102,20 @@ need the mod that does it.**
 |---|---|---|---|
 | [KeepFurniture](https://thunderstore.io/c/lethal-company/p/PixL/KeepFurniture/) by PixL 1.0.0 | When you're fired, it keeps furniture, suits, ship upgrades, scrap and gear all together | Scrap and gear, each kept or lost separately. Another mod, such as KeepUnlocks or PersistentPurchasesRewritten, or the normal game can decide the rest. Kept items on furniture that's removed are moved to the floor first | Yes, with one player: 12 combinations, with items on a table that was removed. Moving items in other players' games needs a second player to test |
 
+### Settings it shares with guests
+This is also in the new version. Most of these mods only use the host's settings, or already send them to guests. For the ones
+below, every player's game uses its own, so the host's settings are sent to guests when they join and whenever they change. They're
+only used in that lobby. They shouldn't be left in guests' config files, and guests get their own settings back when they leave.
+If the game crashes, they're put back the next time it opens. Guests need the same version of the mod.
+
+| Mod | Settings | Tested in the game? |
+|---|---|---|
+| [GeneralImprovements](https://thunderstore.io/c/lethal-company/p/ShaosilGaming/GeneralImprovements/) | Which furniture stays where it was when you're fired, and whether players' suits are remembered | Not yet |
+| [ScienceBird Tweaks](https://thunderstore.io/c/lethal-company/p/ScienceBird/ScienceBird_Tweaks/) | The moon you start at after being fired. Without this, players could go to different moons | Not yet |
+
+**Sending settings between players needs a second player to test.** If we don't know how a mod uses a setting, the terminal
+says it might not change for guests.
+
 ### Not supported yet
 - [CupboardWipeProtection](https://thunderstore.io/c/lethal-company/p/TheWilczur/CupboardWipeProtection/): its code has been
   partly read, but it hasn't been tested with Firing & Team Wipe Patcher.

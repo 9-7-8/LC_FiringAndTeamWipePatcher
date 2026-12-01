@@ -42,7 +42,7 @@ namespace FiringTeamWipePatcher
 
         static string NameOf(string owner) => Deciders.All.FirstOrDefault(d => d.Owner == owner)?.Name ?? owner;
 
-        /// <summary>Shows messages on the host's screen. It doesn't use any patches, so it still works if ours couldn't be added.</summary>
+        /// <summary>Shows messages on this player's screen. Guests only get warnings about their own game. It doesn't use any patches, so it still works if ours couldn't be added.</summary>
         internal static IEnumerator ShowWarnings()
         {
             StartOfRound lobby = null;
@@ -58,7 +58,7 @@ namespace FiringTeamWipePatcher
                     yield return new WaitForSecondsRealtime(8f); // after the game's own opening messages
                     continue;
                 }
-                if (!Settings.IsHost || toShow.Count == 0 || ship.firingPlayersCutsceneRunning || ship.localPlayerController.isPlayerDead) continue;
+                if (toShow.Count == 0 || ship.firingPlayersCutsceneRunning || ship.localPlayerController.isPlayerDead) continue;
                 var (text, warning) = toShow.Dequeue();
                 if (text.Length > 170) text = text.Substring(0, 167) + "...";
                 HUDManager.Instance.DisplayTip(Plugin.Name, text, warning);

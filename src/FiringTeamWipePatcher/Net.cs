@@ -14,7 +14,8 @@ namespace FiringTeamWipePatcher
     internal static class Net
     {
         const string Prefix = "FiringTeamWipePatcher.", MChoices = Prefix + "Choices", MOptions = Prefix + "Options",
-            MHello = Prefix + "Hello", MAsk = Prefix + "Ask", MAnswer = Prefix + "Answer", MMove = Prefix + "Move";
+            MHello = Prefix + "Hello", MAsk = Prefix + "Ask", MAnswer = Prefix + "Answer", MMove = Prefix + "Move",
+            MSettings = Prefix + "Settings", MRefused = Prefix + "Refused";
 
         static CustomMessagingManager Messages => NetworkManager.Singleton?.CustomMessagingManager;
 
@@ -23,11 +24,14 @@ namespace FiringTeamWipePatcher
             if (Messages == null) return;
             FromHost<Dictionary<When, string>>(MChoices, c => { Deciders.FromHost = c; Deciders.Apply(); });
             FromHost<bool[]>(MMove, m => Splitting.FromHost = m.Length == 2 ? m : null);
+            FromHost<List<Sent>>(MSettings, GuestSettings.Receive);
+            FromGuest<List<Refused>>(MRefused, (sender, refused) => GuestSettings.Report(NameOf(sender), refused));
             FromHost<List<Shown>>(MOptions, o => Options.FromHost = o);
             FromHost<string>(MAnswer, a => Options.LastAnswer = a);
             FromGuest<int>(MHello, (sender, _) => SendTo(sender));
             FromGuest<Ask>(MAsk, (sender, ask) => Write(MAnswer, Options.Change(sender, ask), sender));
             if (Settings.IsHost) return;
+            GuestSettings.PutAllBack();
             Deciders.FromHost = null; // until the host says it has this mod, use every mod as usual
             Deciders.Apply();
             Write(MHello, 0, NetworkManager.ServerClientId);
@@ -65,6 +69,7 @@ namespace FiringTeamWipePatcher
             if (Safety.Off != null) return;
             Write(MChoices, Choices, player);
             Write(MMove, Splitting.ToMove ?? new bool[0], player); // null would be ignored
+            Write(MSettings, GuestSettings.ToSend(), player);
             Write(MOptions, Options.ForMenu(), player);
         }
 
@@ -73,6 +78,19 @@ namespace FiringTeamWipePatcher
         {
             if (!Settings.IsHost || Messages == null || Safety.Off != null) return;
             foreach (ulong player in NetworkManager.Singleton.ConnectedClientsIds.Where(p => p != NetworkManager.ServerClientId).ToList()) SendTo(player);
+        }
+
+        internal static void SendRefused(List<Refused> refused)
+        {
+            if (!Settings.IsHost && refused.Count > 0) Write(MRefused, refused, NetworkManager.ServerClientId);
+        }
+
+        /// <summary>Without any formatting, because it's shown on the host's screen.</summary>
+        static string NameOf(ulong player)
+        {
+            string name = StartOfRound.Instance?.allPlayerScripts.FirstOrDefault(p => p.actualClientId == player)?.playerUsername ?? "";
+            name = new string(name.Where(c => c != '<' && c != '>' && !char.IsControl(c)).Take(24).ToArray()).Trim();
+            return name == "" ? "A player" : name;
         }
 
         internal static void SendAsk(Ask ask)

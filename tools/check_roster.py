@@ -22,7 +22,8 @@ STATUS = {'tested', 'seen', 'read', 'failed', 'blocked'}
 ALLOWED = {
     'line': {'id', 'when', 'label', 'kind', 'choices', 'by'}, 'choice': {'id', 'text', 'by', 'normal_game'},
     'entry': {'mod', 'status', 'text', 'value', 'unit', 'start', 'set', 'settings', 'and', 'also', 'fix', 'split', 'why'},
-    'setting': {'at', 'unit', 'label', 'note', 'live', 'rebuild'}, 'and': {'at', 'is', 'not', 'unit', 'text'}}
+    'setting': {'at', 'unit', 'label', 'note', 'guests', 'again', 'live', 'rebuild'}, 'and': {'at', 'is', 'not', 'unit', 'text'},
+    'mod': {'plugin', 'harmony', 'page', 'off', 'guests'}}
 problems, notes, counts = [], [], {'config': 0, 'code': 0}
 
 
@@ -49,6 +50,8 @@ def entries(line):
 def only(kind, thing, spot):
     for k in set(thing) - ALLOWED[kind]:
         problems.append(f"{spot}: the mod doesn't use \"{k}\" here")
+    if thing.get('guests', 'host') not in ('host', 'synced', 'send') or (kind == 'mod' and thing.get('guests') == 'send'):
+        problems.append(f"{spot}: unknown 'guests' {thing['guests']!r}")
     if thing.get('unit', 'percent') not in ('percent', 'fraction'):
         problems.append(f"{spot}: unknown unit {thing['unit']!r}")
 
@@ -229,7 +232,8 @@ def code_for(m):
 
 
 for name, m in mods.items():
-    if set(m) - {'plugin', 'harmony', 'page', 'off'} or m.get('off', 'tested') != 'tested':
+    only('mod', m, name)
+    if set(m) - {'plugin', 'harmony', 'page', 'off', 'guests'} or m.get('off', 'tested') != 'tested':
         problems.append(f"{name}: the mod doesn't use something in its list")
     if 'off' in m and not any(d == name for _, d in deciders):
         problems.append(f"{name}: it has 'off', but it isn't in Deciders.cs")
@@ -324,6 +328,9 @@ for line in lines:
             check(spot, e['mod'], e['value'], e['start'])
         for s in e.get('settings', []):
             check(spot, e['mod'], s['at'])
+            for part in s.get('again', '').split('|') if 'again' in s else []:
+                if not any(re.search(rf'\b{re.escape(part)}\b', t) for t in code_for(mods[e['mod']])):
+                    problems.append(f"{spot}: {part} isn't in its code")
         if 'value' in e:
             check(spot, e['mod'], e['value'])
 

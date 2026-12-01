@@ -186,7 +186,7 @@ namespace FiringTeamWipePatcher
             return found;
         }
 
-        static string Folder => Path.Combine(Paths.ConfigPath, "FiringTeamWipePatcher-backups");
+        internal static string Folder => Path.Combine(Paths.ConfigPath, "FiringTeamWipePatcher-backups");
         static string OriginalsFile => Path.Combine(Folder, "original-values.json");
 
         /// <summary>Host only. Backs up and changes a setting, then makes sure its mod will notice, if we know how. Returns null
@@ -203,17 +203,62 @@ namespace FiringTeamWipePatcher
                 return "it couldn't be backed up, so it wasn't changed";
             }
 
-            entry.SetSerializedValue(value); // the mod's own SettingChanged handlers run here
+            Changing = true;
+            try { entry.SetSerializedValue(value); } // the mod's own SettingChanged handlers run here
+            finally { Changing = false; }
             // BepInEx only logs a warning if it can't read the value, so check that it changed
             string now = entry.GetSerializedValue();
             if (now != value) return "it's still " + now;
             if (!entry.ConfigFile.SaveOnConfigSet) entry.ConfigFile.Save();
 
-            string problem = null;
-            if (found.Known != null)
-                foreach (string at in found.Known.Rebuild) problem = Refresh(at) ?? problem;
+            string problem = Use(found);
             Plugin.Log.LogInfo($"{found.Id}: {before} -> {value}{(problem == null ? "" : $", but {problem}")}");
             return problem;
+        }
+
+        /// <summary>Our menu is changing a setting right now.</summary>
+        internal static bool Changing;
+
+        /// <summary>Makes sure a setting's mod will use its new value, if we know how. Returns null, or what went wrong.</summary>
+        internal static string Use(Found found)
+        {
+            string problem = null;
+            if (found.Known == null) return null;
+            foreach (string at in found.Known.Rebuild) problem = Refresh(at) ?? problem;
+            return found.Known.Again == null || StartOfRound.Instance == null ? problem : RunAgain(found) ?? problem; // with no lobby, it'll run when one starts
+        }
+
+        /// <summary>The moon that the game itself starts at, saved as the lobby starts.</summary>
+        internal static int GamesPlanet;
+
+        /// <summary>Runs the mod's own code for a starting lobby again. Its code doesn't go back to the game's own moon, so start there.</summary>
+        static string RunAgain(Found found)
+        {
+            var parts = found.Known.Again.Split('|');
+            var patch = Deciders.PatchesOn(AccessTools.Method(typeof(StartOfRound), "Start")).Select(p => p.patch)
+                .FirstOrDefault(p => p.PatchMethod.DeclaringType?.Name == parts[0] && p.PatchMethod.Name == parts[1] && PluginOf(p) == found.Mod);
+            if (patch == null) return $"{found.Mod.Metadata.Name}'s code for it isn't being used, so a new lobby is needed";
+            try
+            {
+                StartOfRound.Instance.defaultPlanet = GamesPlanet;
+                patch.PatchMethod.Invoke(null, new object[] { StartOfRound.Instance });
+                return null;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError($"Couldn't run {found.Known.Again} again: {e}");
+                return $"{found.Mod.Metadata.Name} couldn't use it, so a new lobby is needed";
+            }
+        }
+
+        /// <summary>Writes a new file first, so a crash partway through can't lose what's already saved.</summary>
+        internal static void WriteSafely(string file, string text)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            string temp = file + ".new";
+            File.WriteAllText(temp, text);
+            if (File.Exists(file)) File.Replace(temp, file, null);
+            else File.Move(temp, file);
         }
 
         static void Backup(ConfigEntryBase entry, string id, string value)
@@ -233,11 +278,7 @@ namespace FiringTeamWipePatcher
             var originals = Originals();
             if (originals.ContainsKey(id)) return;
             originals[id] = value;
-            // write a new file first, so a crash partway through can't lose the saved values
-            string temp = OriginalsFile + ".new";
-            File.WriteAllText(temp, JsonConvert.SerializeObject(originals, Formatting.Indented));
-            if (File.Exists(OriginalsFile)) File.Replace(temp, OriginalsFile, null);
-            else File.Move(temp, OriginalsFile);
+            WriteSafely(OriginalsFile, JsonConvert.SerializeObject(originals, Formatting.Indented));
         }
 
         /// <summary>Each changed setting's value from before we first changed it. Fails if the file can't be read, so that a
@@ -255,6 +296,7 @@ namespace FiringTeamWipePatcher
             var type = typeof(StartOfRound).Assembly.GetType(at.Split('|')[0]);
             MethodBase method = type == null ? null : AccessTools.Method(type, at.Split('|')[1]);
             if (method == null) return $"{name} doesn't exist any more";
+            if (Harmony.GetPatchInfo(method)?.Transpilers.Any() != true) return null; // nothing there reads a setting
             var empty = AccessTools.Method(typeof(OtherMods), nameof(Empty));
             var harmony = new Harmony(Plugin.Guid + ".refresh");
             string problem = null;

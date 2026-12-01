@@ -204,8 +204,14 @@ namespace FiringTeamWipePatcher
                         .SelectMany(e => e.Planner.ChangedBy(f.Entry.Definition.Section + "|" + f.Entry.Definition.Key, value, parent.StartsWith("line|") ? parent.Substring(5) : "")).ToList(),
                 });
             shown.Note = $"From {f.Mod.Metadata.Name}. " + (known?.Note ?? (known != null && known.Live ? "From reading its code, changes should work right away."
-                : "It's not confirmed that changing this works without a restart.")) + (shown.Picks.Count == 0 ? "\nThis can only be changed in its config file." : "");
+                : "It's not confirmed that changing this works without a restart.")) + GuestNote(f, known) + (shown.Picks.Count == 0 ? "\nThis can only be changed in its config file." : "");
             lines.Add(new Line { Shown = shown, Change = pick => SetOther(f, pick.Id, shown) });
+        }
+
+        static string GuestNote(Found f, RosterSetting known)
+        {
+            string guests = known?.Guests ?? (known == null ? null : OtherMods.Roster.Mods.Values.FirstOrDefault(m => m.Plugin == f.Mod.Metadata.GUID)?.Guests);
+            return guests == null ? " It might not change for guests." : guests == "send" ? " We send it to guests too." : "";
         }
 
         static string Pretty(ConfigEntryBase e, string value, string unit) =>
