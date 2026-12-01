@@ -263,6 +263,23 @@ static class Program
         }
 
         // what isn't ready or known
+        // the same choices as the separate choices test in SelfTest.cs, worked out from the rules: nothing else changes, then the fewest
+        // separate lines, then the mod that's already deciding
+        var inOrder = Apart("KeepFurniture", "PersistentPurchasesRewritten", "KeepUnlocks");
+        foreach (var (line, choice, want) in new[]
+        {
+            ("fired.gear", "lost", "KeepFurniture fired.gear=lost"),
+            ("fired.scrap", "lost", "KeepFurniture fired.gear=lost,fired.scrap=lost"),
+            ("fired.gear", "kept", "KeepFurniture fired.scrap=lost"),
+            ("fired.furniture", "lost", "KeepUnlocks fired.gear=kept"), // KeepFurniture would need furniture and scrap to be separate
+            ("fired.scrap", "kept", "KeepFurniture fired.furniture=lost"), // KeepUnlocks would need scrap and gear to be separate
+            ("fired.gear", "lost", "KeepUnlocks fired.scrap=kept"), // KeepFurniture would need furniture and gear to be separate
+            ("fired.furniture", "listed", "PersistentPurchasesRewritten fired.scrap=kept"),
+            ("fired.gear", "kept", "PersistentPurchasesRewritten fired.gear=kept,fired.scrap=kept"),
+            ("fired.scrap", "lost", "PersistentPurchasesRewritten fired.gear=kept"),
+        })
+            Check($"the separate choices test's order: {line} = {choice}", inOrder.Use(line, choice) + Where(inOrder), want);
+
         var none = new Game("fired", "KeepFurniture", "KeepUnlocks") { Ready = s => s == "tested", NormalReady = false, Roster = Tested((choice, e) => false) };
         Check("nothing can be picked until it's tested", string.Join("", none.Plan.Lines.SelectMany(l => l.Choices.Select(c => none.Show(l.Id, c.Id))).Distinct()),
             "none");

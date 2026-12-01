@@ -743,14 +743,16 @@ namespace FiringTeamWipePatcher
             if (new[] { tv, suit, teleporter, table }.Any(i => i < 0)) yield break;
             const string KF = "KeepFurniture (PixL)", KU = "KeepUnlocks", PPR = "PersistentPurchasesRewritten";
             Check("nothing is chosen separately at first, and none of those patches are on", () => Settings.Separately.Value != "" ? Settings.Separately.Value : Splitting.IsOn ? "they're on" : null);
-            // each step changes one line. The last ones use the normal game, set directly because the menu prefers a mod that gives the same result
+            // each step changes one line (plan_test checks which mods they use). The ones without a line are set directly, because the menu
+            // prefers a mod that needs fewer separate lines
             var steps = new (string line, string choice, string mod, int tvs, int suits, int teleporters, int scrap, int gear)[]
             {
                 ("fired.gear", "lost", KF, 1, 1, 1, 10, 0),
                 ("fired.scrap", "lost", KF, 1, 1, 1, 0, 0),
                 ("fired.gear", "kept", KF, 1, 1, 1, 0, 10),
                 ("fired.furniture", "lost", KU, 0, 1, 1, 0, 10),
-                ("fired.scrap", "kept", KU, 0, 1, 1, 10, 10),
+                ("fired.scrap", "kept", KF, 0, 1, 1, 10, 10), // only furniture has to be separate. With KeepUnlocks, it'd be scrap and gear
+                (null, "fired.gear=kept,fired.scrap=kept", KU, 0, 1, 1, 10, 10), // so set KeepUnlocks directly
                 ("fired.gear", "lost", KU, 0, 1, 1, 10, 0),
                 ("fired.furniture", "listed", PPR, 1, 1, 0, 10, 0),
                 ("fired.gear", "kept", PPR, 1, 1, 0, 10, 10),
@@ -761,12 +763,20 @@ namespace FiringTeamWipePatcher
             };
             foreach (var (line, choice, mod, tvs, suits, teleporters, scrap, gear) in steps)
             {
-                string what = line == null ? "normal game, " + choice : $"{line} = {choice}, with {mod}";
+                string what = line == null ? (mod ?? "normal game") + ", " + choice : $"{line} = {choice}, with {mod}";
                 if (line != null) Choose(line, choice, mod);
                 else
                 {
                     Settings.Separately.Value = choice;
-                    yield return NormalGame(When.Fired);
+                    if (mod == null) yield return NormalGame(When.Fired);
+                    else
+                    {
+                        Settings.Fired.Value = Deciders.For(When.Fired).Single(d => d.Name == mod).Owner;
+                        yield return null;
+                        Check($"{what}: only {mod} is on", () => Deciders.On(When.Fired).Select(d => d.Name).SequenceEqual(new[] { mod }) ? null
+                            : string.Join(", ", Deciders.On(When.Fired).Select(d => d.Name)));
+                    }
+                    Check($"{what}: only those lines are separate", () => Settings.Separately.Value == choice ? null : Settings.Separately.Value);
                 }
                 Check($"{what}: the patches that choose them separately are on", () => Splitting.IsOn ? null : "they aren't");
                 foreach (int id in new[] { tv, suit, teleporter, table }) yield return Buy(id);
