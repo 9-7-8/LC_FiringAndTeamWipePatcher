@@ -97,8 +97,8 @@ These are in the new version, which is still being built. They don't change what
 **ScienceBird Tweaks and Self Sorting Storage:** [ScienceBird Tweaks](https://thunderstore.io/c/lethal-company/p/ScienceBird/ScienceBird_Tweaks/) 4.7.5 can't finish loading with
 [Self Sorting Storage](https://thunderstore.io/c/lethal-company/p/Zigzag/SelfSortingStorage/) 1.5.3 if any of these ScienceBird settings are on: Keep Worthless Scrap, Keep Specific Scrap,
 or SSS Smart Cupboard + Mrov Terminal Stock (with TerminalFormatter). Many of its tweaks stay off. We don't have a fix yet, but the new version warns the host.
-Turning those settings off and restarting should work, but **this hasn't been tested yet.** Our earlier tests with all the mods had this problem, so they didn't
-include those parts of ScienceBird Tweaks.
+In our test, turning Keep Worthless Scrap and the terminal stock setting off before starting the game let it finish loading, with Keep Specific Scrap already off.
+Our earlier tests with all the mods had this problem, so they didn't include those parts of ScienceBird Tweaks. They're being run again.
 
 ### Choices it separates
 This is also in the new version. Some mods decide several things at once, so this lets you choose them one at a time. **You still
@@ -117,7 +117,7 @@ If the game crashes, they're put back the next time it opens. Guests need the sa
 | Mod | Settings | Tested in the game? |
 |---|---|---|
 | [GeneralImprovements](https://thunderstore.io/c/lethal-company/p/ShaosilGaming/GeneralImprovements/) | Which furniture stays where it was when you're fired, and whether players' suits are remembered | Partly, with one player: the furniture setting changed without a restart. Suits haven't been tested |
-| [ScienceBird Tweaks](https://thunderstore.io/c/lethal-company/p/ScienceBird/ScienceBird_Tweaks/) | The moon you start at after being fired. Without this, players could go to different moons | Not yet |
+| [ScienceBird Tweaks](https://thunderstore.io/c/lethal-company/p/ScienceBird/ScienceBird_Tweaks/) | The moon you start at after being fired. Without this, players could go to different moons | Partly, with one player: it changed without a restart, and the ship went there after being fired |
 
 **Sending settings between players needs a second player to test.** If we don't know how a mod uses a setting, the terminal
 says it might not change for guests.
