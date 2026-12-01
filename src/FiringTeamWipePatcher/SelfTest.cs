@@ -261,6 +261,8 @@ namespace FiringTeamWipePatcher
                 });
         }
 
+        static Vector3 Spot(int id) => Object.FindObjectsOfType<PlaceableShipObject>().First(p => p.unlockableID == id && p.parentObject != null).placeObjectCollider.transform.position;
+
         static IEnumerator Buy(int id)
         {
             if (Copies(id) == 0 && Unlockables[id].inStorage)
@@ -656,10 +658,28 @@ namespace FiringTeamWipePatcher
                 else if (choice == "the normal game") yield return NormalGame(When.Fired);
                 foreach (int id in new[] { tv, suit, teleporter }) yield return Buy(id);
                 yield return Stock();
+                // PersistentPurchasesRewritten puts back furniture that has been moved. The first time, the TV hasn't been
+                bool moved = line == "fired.suits" && choice == "listed";
+                var spot = Vector3.zero;
+                if (moved)
+                {
+                    var before = Spot(tv);
+                    Check($"{what}: the Television hadn't been moved before", () => Unlockables[tv].placedPosition == Vector3.zero ? null : $"it had, to {Unlockables[tv].placedPosition}");
+                    var placed = Object.FindObjectsOfType<PlaceableShipObject>().First(p => p.unlockableID == tv);
+                    // towards the middle of the ship, so it's still inside
+                    var to = before + Vector3.ClampMagnitude(Vector3.ProjectOnPlane(Ship.shipInnerRoomBounds.bounds.center - before, Vector3.up), 1.5f);
+                    ShipBuildModeManager.Instance.PlaceShipObject(to, placed.mainMesh.transform.eulerAngles, placed, false);
+                    yield return new WaitForSecondsRealtime(1f);
+                    spot = Spot(tv);
+                    Check($"{what}: the Television has been moved, and is inside the ship", () => Vector3.Distance(before, spot) < 0.5f ? $"it only moved from {before} to {spot}"
+                        : Unlockables[tv].placedPosition == Vector3.zero ? "the game didn't save that it moved" : Ship.shipInnerRoomBounds.bounds.Contains(spot) ? null : $"it's at {spot}");
+                }
                 yield return GetFired(what);
                 yield return new WaitForSecondsRealtime(8f); // these can buy things back, then store them, a few seconds later
                 Left(what, items, items);
                 InPlace(what, tv, teleporter);
+                if (moved) Check($"{what}: the Television is back where it was moved to", () =>
+                    Copies(tv) == 1 && Vector3.Distance(Spot(tv), spot) < 0.5f ? null : $"it's at {(Copies(tv) == 1 ? Spot(tv).ToString() : "nowhere")}, not {spot}");
                 foreach (var (id, wanted) in new[] { (tv, tvs), (suit, suits), (teleporter, teleporters) })
                     Check($"{what}: {Unlockables[id].unlockableName} {(wanted == 1 ? "kept" : "lost")}", () => (wanted == 1 ? Kept(id) : Copies(id) == 0 && !Unlockables[id].inStorage) ? null
                         : $"there are {Copies(id)}, unlocked {Unlockables[id].hasBeenUnlockedByPlayer}, in storage {Unlockables[id].inStorage}");
