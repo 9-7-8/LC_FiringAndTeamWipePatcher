@@ -57,7 +57,7 @@
             { "mod": "KeepScrap", "status": "tested" },
             { "mod": "LCNoPropsLost", "status": "tested", "fix": { "with": "ScrapInsurance", "version": "1.0.0", "other": "1.0.2" }, "why": "With Scrap Insurance, it saves nothing unless its patch runs first (runs 6 to 9)." },
             { "mod": "DontLoseAllScrap", "status": "read" },
-            { "mod": "ConfigurableWipe", "status": "read", "set": { "General|KeepScrap": "true" } },
+            { "mod": "ConfigurableWipe", "status": "blocked", "why": "It calls PlayerControllerB.DropAllHeldItemsAndSync, which is gone from the game. The end of every round stops there, so the game gets stuck (run 38).", "set": { "General|KeepScrap": "true" } },
             { "mod": "Enhancer", "status": "read", "set": { "mom.llama.enhancer|eScrapProtection": "SAVE_ALL" } },
             { "mod": "SaveOurLoot", "status": "tested", "set": { "LootSaving|SaveEachChance": "1", "LootSaving|ValueSaveEnabled": "false" }, "and": [ { "at": "HoardingBugInfestation|HoardingBugInfestationEnabled", "not": "false", "text": ". Its Bug Mafia can also steal items" } ],
               "why": "Seen in run 6 with SaveAllChance at 0. It doesn't need to be 0, and changing it would also change what happens to gear." }
@@ -76,7 +76,7 @@
               "and": [ { "at": "LootSaving|ScrapLossMax", "not": "2147483647", "text": ", until {value} are lost" }, { "at": "LootSaving|SaveAllChance", "not": "0", "unit": "fraction", "text": ", and there's a {value} chance that everything is saved" }, { "at": "HoardingBugInfestation|HoardingBugInfestationEnabled", "not": "false", "text": ". Its Bug Mafia can also steal items" } ],
               "settings": [ { "at": "LootSaving|SaveEachChance", "unit": "fraction", "label": "Chance for each piece" }, { "at": "LootSaving|SaveAllChance", "unit": "fraction", "label": "Chance that all of it is saved" }, { "at": "LootSaving|ScrapLossMax", "label": "Most pieces that can be lost" } ],
               "why": "0% and 100% were seen in run 6, with SaveAllChance at 0. It checks ScrapLossMax after losing a piece, so 0 still loses one." },
-            { "mod": "ConfigurableWipe", "status": "read", "value": "General|ScrapKeepChance", "unit": "fraction", "start": "0.5", "set": { "General|KeepScrap": "false" },
+            { "mod": "ConfigurableWipe", "status": "blocked", "why": "It calls PlayerControllerB.DropAllHeldItemsAndSync, which is gone from the game. The end of every round stops there, so the game gets stuck (run 38).", "value": "General|ScrapKeepChance", "unit": "fraction", "start": "0.5", "set": { "General|KeepScrap": "false" },
               "settings": [ { "at": "General|ScrapKeepChance", "unit": "fraction", "label": "Chance for each piece" } ] },
             { "mod": "PreventLoosingScrap", "status": "read", "text": "Each piece has a chance of being saved, set in Configurable Company", "why": "Its setting isn't in a BepInEx config file (it uses ConfigurableCompany), so our menu can't read or change it. Run 6 only showed that everything was lost, like the normal game." }
           ]
@@ -126,7 +126,7 @@
               "why": "Seen in run 6. ScrapLossMax has to be at its default, or it can limit what's lost." },
             { "mod": "ScrapLossBalancer", "status": "read", "set": { "General|Enabled": "false" } },
             { "mod": "Enhancer", "status": "read", "set": { "mom.llama.enhancer|eScrapProtection": "SAVE_NONE" } },
-            { "mod": "ConfigurableWipe", "status": "read", "set": { "General|KeepScrap": "false", "General|ScrapKeepChance": "0" } }
+            { "mod": "ConfigurableWipe", "status": "blocked", "why": "It calls PlayerControllerB.DropAllHeldItemsAndSync, which is gone from the game. The end of every round stops there, so the game gets stuck (run 38).", "set": { "General|KeepScrap": "false", "General|ScrapKeepChance": "0" } }
           ],
           "normal_game": true
         },
@@ -147,7 +147,7 @@
           "id": "all", "text": "All of it is kept, like the normal game", "normal_game": true,
           "by": [
             { "mod": "SaveOurLoot", "status": "tested", "set": { "EquipmentLoss|EquipmentLossEnabled": "false" }, "and": [ { "at": "HoardingBugInfestation|HoardingBugInfestationEnabled", "not": "false", "text": ". Its Bug Mafia can also steal items" } ] },
-            { "mod": "ConfigurableWipe", "status": "read", "set": { "General|KeepGear": "true" } }
+            { "mod": "ConfigurableWipe", "status": "blocked", "why": "It calls PlayerControllerB.DropAllHeldItemsAndSync, which is gone from the game. The end of every round stops there, so the game gets stuck (run 38).", "set": { "General|KeepGear": "true" } }
           ]
         },
         {
@@ -162,7 +162,7 @@
         {
           "id": "eachkept", "text": "Each piece has a {value} chance of being kept",
           "by": [
-            { "mod": "ConfigurableWipe", "status": "read", "fix": { "with": "LethalWashing", "version": "0.1.0", "other": "1.4.1" }, "value": "General|GearKeepChance", "unit": "fraction", "set": { "General|KeepGear": "false" },
+            { "mod": "ConfigurableWipe", "status": "blocked", "why": "It calls PlayerControllerB.DropAllHeldItemsAndSync, which is gone from the game. The end of every round stops there, so the game gets stuck (run 38).", "value": "General|GearKeepChance", "unit": "fraction", "set": { "General|KeepGear": "false" },
               "settings": [ { "at": "General|GearKeepChance", "unit": "fraction", "label": "Chance of keeping each piece" } ] }
           ]
         }

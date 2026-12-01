@@ -42,7 +42,6 @@ namespace FiringTeamWipePatcher
         static readonly LosesGear[] Gear =
         {
             new LosesGear { Mod = "SaveOurLoot", Version = "1.5.4" },
-            new LosesGear { Mod = "ConfigurableWipe", Version = "0.1.0" },
         };
 
         static readonly MethodBase Despawn = AccessTools.Method(typeof(NetworkObject), nameof(NetworkObject.Despawn), new[] { typeof(bool) });

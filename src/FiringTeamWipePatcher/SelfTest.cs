@@ -236,6 +236,8 @@ namespace FiringTeamWipePatcher
             yield return Until(() => Ship.inShipPhase && !Ship.localPlayerController.isPlayerDead, 180f);
             yield return new WaitForSecondsRealtime(12f);
             Check(what + ": the round finished, and the player is alive in orbit", () => Ship.inShipPhase && !Ship.localPlayerController.isPlayerDead ? null : "no");
+            // nothing after this could work, and someone would be left looking at a stuck game
+            if (!Ship.inShipPhase) throw new TimeoutException(what + ": the round never finished, so the test stopped here");
             Note($"{what}: {before} before, {Counts()} after. Seed {seed}{(Ship.randomMapSeed == seed ? "" : $", and then {Ship.randomMapSeed}")}");
         }
 
@@ -918,13 +920,21 @@ namespace FiringTeamWipePatcher
                 : string.Join(", ", more.Where(Deciders.Supported).Select(d => d.Name)) + " only");
             Check("at the start, they're switched off, and one other mod decides", () => more.Any(AnyPatchOn) ? more.First(AnyPatchOn).Name + " is on" : Deciders.On(When.EveryoneDied).Count == 1 ? null : "not just one is on");
             Check("ScienceBird Tweaks finished loading, so these results include its patches", () => OtherMods.Setting("ScienceBird", Moon) is Found f && OtherMods.InUse(f) ? null : "it didn't");
-            Check("no warnings at the start", () => Support.Warnings.Any() ? string.Join("; ", Support.Warnings) : null);
+            Check("ConfigurableWipe uses game code that's gone, and none of the other mods do", () =>
+            {
+                string broken = string.Join(", ", Deciders.All.Where(Deciders.Installed).Where(d => Deciders.Broken(d) != null).Select(d => d.Name));
+                return broken == CW ? null : broken == "" ? "none were found" : broken;
+            });
+            Check("the host is warned about it, and that's the only warning", () => Support.Warnings.Count() == 1 && Support.Warnings.First().StartsWith("ConfigurableWipe doesn't work with this version of the game")
+                && Support.Warnings.First().Contains("switched off") ? null : string.Join("; ", Support.Warnings));
+            Settings.Died.Value = "Exund.ConfigurableWipe";
+            Check("it stays off, even if it's the mod chosen in our config", () => AnyPatchOn(Deciders.All.First(d => d.Name == CW)) ? "it's on" : Deciders.InCharge(When.EveryoneDied)?.Name == CW ? "it's deciding" : null);
+            Check("the menu doesn't offer anything that only it can do", () => Line("line|wipe.gear").Picks.Any(p => p.Id == "eachkept") ? "it does" : null);
             if (failed > 0) yield break;
 
             foreach (var (owner, name, choice) in new[]
             {
                 ("Jacobmpp.DontLoseAllScrap", DLAS, "all"),
-                ("Exund.ConfigurableWipe", CW, "all"), ("Exund.ConfigurableWipe", CW, "each"), ("Exund.ConfigurableWipe", CW, "none"),
                 ("mom.llama.enhancer", LCE, "all"), ("mom.llama.enhancer", LCE, "half"), ("mom.llama.enhancer", LCE, "none"),
             })
             {
@@ -934,30 +944,15 @@ namespace FiringTeamWipePatcher
                 yield return Stock(5);
                 yield return EveryoneDies(what);
                 if (choice == "half") Check($"{what}: the same number are left as its random numbers save", () => Flips().Contains(Aboard(ScrapName).Count) && Aboard(GearName).Count == 10 ? null : $"{Counts()}, not {string.Join(" or ", Flips())}");
-                // ConfigurableWipe uses Unity's random numbers, which can't be repeated. All or none of 10 at 50% is about 1 in 500
-                else if (choice == "each") Check($"{what}: some are saved and some are lost, with all the gear", () => Aboard(ScrapName).Count > 0 && Aboard(ScrapName).Count < 10 && Aboard(GearName).Count == 10 ? null : Counts());
                 else Left(what, choice == "all" ? 10 : 0, 10);
                 Check($"{what}: it's still the only one on", () => OnlyThisIsOn(Deciders.All.First(d => d.Owner == owner)));
             }
 
-            // ConfigurableWipe can lose gear too, which needs the LethalWashing fix
-            Settings.Died.Value = "Exund.ConfigurableWipe";
-            Choose("wipe.scrap", "all", CW);
-            Choose("wipe.gear", "eachkept", CW);
-            SetOther("Exund.ConfigurableWipe", "GearKeepChance", "0");
-            Check("ConfigurableWipe: LethalWashing only protects scrap now", () => Connections.GearIsOn ? null : "it doesn't");
-            yield return Stock(5);
-            yield return EveryoneDies("ConfigurableWipe, gear at 0%");
-            Left("ConfigurableWipe, with a 0% chance of keeping gear", 10, 0);
-            Choose("wipe.gear", "all", CW);
-            yield return Stock(5);
-            yield return EveryoneDies("ConfigurableWipe, gear = all");
-            Left("ConfigurableWipe, gear = all", 10, 10);
-
             Settings.Enabled.Value = false;
+            // turning us off puts everything back, even a broken mod. Nothing is landed or fired while it's on
             Check("turned off, all three are back on, and every patch is in its original order", () => more.FirstOrDefault(d => !PatchesOn(d))?.Name ?? PatchOrder.Difference());
             Settings.Enabled.Value = true;
-            Check("turned on again, only one is on", () => Deciders.On(When.EveryoneDied).Count == 1 ? null : string.Join(", ", Deciders.On(When.EveryoneDied).Select(d => d.Name)));
+            Check("turned on again, only one is on, and it isn't ConfigurableWipe", () => AnyPatchOn(more.First(d => d.Name == CW)) ? "ConfigurableWipe is on" : Deciders.On(When.EveryoneDied).Count == 1 ? null : string.Join(", ", Deciders.On(When.EveryoneDied).Select(d => d.Name)));
             Check("nothing failed to switch", () => Deciders.Failed.Any() ? string.Join(", ", Deciders.Failed) : null);
         }
 

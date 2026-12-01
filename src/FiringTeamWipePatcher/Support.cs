@@ -108,6 +108,9 @@ namespace FiringTeamWipePatcher
             return found;
         }
 
+        static bool UsesMissingCode(PluginInfo mod) => new[] { Deciders.EndOfRound, Deciders.Furniture, Deciders.ResetShip, Deciders.FiredSequence, Deciders.SavedValues, Deciders.Unlockables }
+            .SelectMany(m => Deciders.PatchesOn(m)).Any(p => OtherMods.PluginOf(p.patch) == mod && Health.Missing(p.patch.PatchMethod) != null);
+
         /// <summary>Host only, when a lobby starts. By itself, or with nothing to work with, this mod says nothing.</summary>
         internal static void CheckMods()
         {
@@ -118,6 +121,12 @@ namespace FiringTeamWipePatcher
             if (OtherMods.Installed("ScienceBird") != null && OtherMods.Setting("ScienceBird", "3. General Tweaks|Starting Moon") is Found moon && !OtherMods.InUse(moon))
                 Warn("ScienceBird Tweaks didn't finish loading, so many of its tweaks are off." + (OtherMods.Installed("SelfSortingStorage") == null ? " See the log."
                     : " Self Sorting Storage 1.5.3 can cause this. Turn off ScienceBird's Keep Worthless Scrap, Keep Specific Scrap and SSS Smart Cupboard + Mrov Terminal Stock settings, then restart."));
+            foreach (var d in Deciders.All.Where(d => Deciders.Installed(d) && Deciders.Broken(d) != null))
+                Warn($"{d.Name} doesn't work with this version of the game, and can stop rounds or being fired from finishing. " + (Deciders.On(d.When).Contains(d) ? "Remove it."
+                    : "Those patches have been switched off."));
+            var gone = NotSupported().Where(m => UsesMissingCode(m)).ToList();
+            if (gone.Count > 0)
+                Warn($"These use game code that's gone, so rounds or being fired might never finish: {string.Join(", ", gone.Select(m => m.Metadata.Name))}. We suggest removing them.");
             var unsupported = NotSupported();
             if (unsupported.Count > 0)
                 Warn($"Not supported: {string.Join(", ", unsupported.Select(m => m.Metadata.Name))}. They might conflict with other mods. We haven't switched off their patches.");

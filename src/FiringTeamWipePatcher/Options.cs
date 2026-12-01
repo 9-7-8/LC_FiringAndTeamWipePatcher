@@ -99,7 +99,7 @@ namespace FiringTeamWipePatcher
         {
             if (e.Blocked || OtherMods.Installed(e.Mod) == null) return false;
             var decider = Deciders.All.FirstOrDefault(d => d.When == when && d.Mod == e.Mod);
-            return decider == null || Deciders.Installed(decider);
+            return decider == null || (Deciders.Installed(decider) && Deciders.Broken(decider) == null);
         }
 
         /// <summary>Host only.</summary>

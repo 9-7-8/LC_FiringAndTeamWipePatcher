@@ -91,7 +91,6 @@ These are in the new version, which is still being built. They don't change what
 | [LCNoPropsLost](https://thunderstore.io/c/lethal-company/p/guy7cc/LCNoPropsLost/) 1.0.0 and [Scrap Insurance](https://thunderstore.io/c/lethal-company/p/WhiteSpike/Scrap_Insurance/) (plugin version 1.0.2) | Scrap Insurance changes the code LCNoPropsLost looks for, so LCNoPropsLost saves nothing | LCNoPropsLost's patch runs first | Yes: it saves all the scrap again. It saves it all with insurance too, so this doesn't show that insurance still works |
 | [SafeSoloScrap](https://thunderstore.io/c/lethal-company/p/ButteryStancakes/SafeSoloScrap/) 2.1.1 and Scrap Insurance (plugin version 1.0.2) | Scrap Insurance changes the code SafeSoloScrap looks for, so SafeSoloScrap saves nothing | SafeSoloScrap's patch runs first | Yes: it saves only the old scrap, and insurance still saves it all. The test turned insurance on with Scrap Insurance's own code, not by buying it at the terminal |
 | [Save Our Loot](https://thunderstore.io/c/lethal-company/p/MrHydralisk/SaveOurLoot/) 1.5.4 and [LethalWashing](https://thunderstore.io/c/lethal-company/p/Snowlance/LethalWashing/) 1.4.1 | LethalWashing protects everything worth nothing, and that includes gear. So Save Our Loot can't make you lose any | After a team wipe, LethalWashing only protects scrap if Save Our Loot decides what's lost | Yes: with a 100% chance of losing gear, it was all lost, and LethalWashing still saved scrap worth nothing |
-| [ConfigurableWipe](https://thunderstore.io/c/lethal-company/p/Exund/ConfigurableWipe/) 0.1.0 and LethalWashing 1.4.1 | The same | The same | Not yet. It's from reading their code |
 | [PersistentPurchasesRewritten](https://thunderstore.io/c/lethal-company/p/Skydust/PersistentPurchasesRewritten/) 1.0.0 | When you're fired, it puts kept furniture that you've never moved outside the ship | That furniture stays where the game puts it | Yes: the unmoved TV and table stayed inside the ship, and a TV that had been moved went back to where it was |
 
 **ScienceBird Tweaks and Self Sorting Storage:** [ScienceBird Tweaks](https://thunderstore.io/c/lethal-company/p/ScienceBird/ScienceBird_Tweaks/) 4.7.5 can't finish loading with
@@ -121,6 +120,11 @@ If the game crashes, they're put back the next time it opens. Guests need the sa
 
 **Sending settings between players needs a second player to test.** If we don't know how a mod uses a setting, the terminal
 says it might not change for guests.
+
+### Mods that don't work with this version of the game
+[ConfigurableWipe](https://thunderstore.io/c/lethal-company/p/Exund/ConfigurableWipe/) 0.1.0 uses game code that's gone. In our test, the round **never finished after everyone died.** Other rounds can get stuck
+too, because its patch runs at the end of every round. The new version looks for patches that use missing code. It's meant to switch off ConfigurableWipe's patch and tell the host, and to warn the host about mods
+it doesn't know. **This hasn't been tested yet,** so we suggest removing ConfigurableWipe.
 
 ### Not supported yet
 - [CupboardWipeProtection](https://thunderstore.io/c/lethal-company/p/TheWilczur/CupboardWipeProtection/): its code has been

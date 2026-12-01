@@ -104,13 +104,17 @@ namespace FiringTeamWipePatcher
         internal static bool Supported(Decider d) => d.Methods.All(m => Has(d, m)) && !failed.Any(f => f.owner == d.Owner) && OtherMods.Roster != null
             && (OtherMods.Roster.Mods[d.Mod].Off == "tested" || SelfTest.Untested);
 
+        /// <summary>What's missing from the game that one of its patches needs, or null. When that patch runs, the game's code stops.</summary>
+        internal static string Broken(Decider d) => d.Methods.SelectMany(m => PatchesOn(m)).Select(p => p.patch).Concat(removed.Select(r => r.Patch))
+            .Where(p => p.owner == d.Owner).Select(p => Health.Missing(p.PatchMethod)).FirstOrDefault(m => m != null);
+
         static bool HasChoice(Decider d) => OtherMods.Roster.Lines.Any(l => l.IsChoice && l.When == InRoster(d.When) && l.Entries.Any(e => e.Mod == d.Mod && Ready(e.Status)));
 
         internal static List<Decider> For(When when) => All.Where(d => d.When == when && Supported(d)).ToList();
 
         /// <summary>The supported mods that can decide this event, because at least one of their choices is ready. A mod that another one
-        /// breaks can't, unless we know how to connect them.</summary>
-        internal static List<Decider> Leaders(When when) => For(when).Where(d => HasChoice(d) && Connections.CanWork(d)).ToList();
+        /// breaks can't, unless we know how to connect them. Neither can one that uses game code that's gone.</summary>
+        internal static List<Decider> Leaders(When when) => For(when).Where(d => HasChoice(d) && Connections.CanWork(d) && Broken(d) == null).ToList();
 
         internal static bool NormalReady(When when) => For(when).Count > 0 && Ready(OtherMods.Roster.NormalGame[InRoster(when)]);
 
@@ -155,7 +159,10 @@ namespace FiringTeamWipePatcher
                 string chosen = !on ? null : !guest ? SwitchedTo(when)?.Owner : FromHost.TryGetValue(when, out string theirs) ? theirs : null;
                 bool switching = !string.IsNullOrEmpty(chosen);
                 // put patches back first. If that goes wrong, more than one mod might be in charge, but never none
-                foreach (var d in mods.Where(d => !switching || d.Owner == chosen)) PutBack(d);
+                // broken mods stay off for everyone, even if there's nothing else to switch, or the game would get stuck
+                var broken = Settings.Enabled.Value ? mods.Where(d => Broken(d) != null).ToList() : new List<Decider>();
+                foreach (var d in broken) TakeOut(d);
+                foreach (var d in mods.Where(d => (!switching || d.Owner == chosen) && !broken.Contains(d))) PutBack(d);
                 if (switching && (guest || chosen == NormalGame.Owner || For(when).Any(d => d.Owner == chosen && !HasPatchesOff(d))))
                     foreach (var d in mods.Where(d => d.Owner != chosen)) TakeOut(d);
             }
@@ -172,7 +179,7 @@ namespace FiringTeamWipePatcher
                     {
                         new Harmony(d.Owner).Unpatch(method, patch.PatchMethod);
                         removed.Add(new Removed { Method = method, Patch = patch, Kind = kind });
-                        Plugin.Log.LogInfo($"{d.Name}: switched off its {kind} on {method.Name}, because something else decides this");
+                        Plugin.Log.LogInfo($"{d.Name}: switched off its {kind} on {method.Name}, {(Broken(d) == null ? "because something else decides this" : "because it uses game code that's gone")}");
                     }
                     catch (Exception e) { Fail(d, method, "switch off", kind, e); }
                 }
