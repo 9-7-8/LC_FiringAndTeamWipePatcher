@@ -26,6 +26,7 @@ namespace FiringTeamWipePatcher
     /// --ftwp-terminal: types the command at the real terminal and uses the menu there. Also who can make changes, and the PIN.
     /// --ftwp-errors: a mod we don't know (tools/bad_mod), and an error in our own code while the crew is fired.
     /// --ftwp-broken: our own startup fails partway through. Everything has to work as it does without us.
+    /// --ftwp-more: Lethal Company Enhancer, ConfigurableWipe and DontLoseAllScrap, each deciding after a team death, with every other mod installed.
     /// --ftwp-strict (with any of these): only use what's marked as tested, as in normal play.</summary>
     internal static class SelfTest
     {
@@ -38,7 +39,7 @@ namespace FiringTeamWipePatcher
         internal static readonly bool Broken = Wanted && HasFlag("--ftwp-broken");
         internal static readonly bool Control = Wanted && HasFlag("--ftwp-control");
         static readonly bool Alone = Wanted && HasFlag("--ftwp-alone"), Connect = Wanted && HasFlag("--ftwp-connect"),
-            MenuWipe = Wanted && HasFlag("--ftwp-menu-wipe"), MenuFired = Wanted && HasFlag("--ftwp-menu-fired"), MenuSplit = Wanted && HasFlag("--ftwp-menu-split"), Guest = Wanted && HasFlag("--ftwp-guest"), Extras = Wanted && HasFlag("--ftwp-extras"), AtTerminal = Wanted && HasFlag("--ftwp-terminal"), Errors = Wanted && HasFlag("--ftwp-errors"),
+            MenuWipe = Wanted && HasFlag("--ftwp-menu-wipe"), MenuFired = Wanted && HasFlag("--ftwp-menu-fired"), MenuSplit = Wanted && HasFlag("--ftwp-menu-split"), Guest = Wanted && HasFlag("--ftwp-guest"), Extras = Wanted && HasFlag("--ftwp-extras"), AtTerminal = Wanted && HasFlag("--ftwp-terminal"), Errors = Wanted && HasFlag("--ftwp-errors"), More = Wanted && HasFlag("--ftwp-more"),
             Transpilers = Connect || (Wanted && HasFlag("--ftwp-transpilers"));
 
         static readonly List<string> results = new List<string>(), errors = new List<string>();
@@ -151,6 +152,7 @@ namespace FiringTeamWipePatcher
             else if (Extras) yield return ExtrasRun();
             else if (AtTerminal) yield return TerminalRun();
             else if (Errors) yield return ErrorsRun();
+            else if (More) yield return MoreRun();
             else if (Broken) yield return BrokenRun();
             else if (MenuWipe || MenuFired || MenuSplit)
             {
@@ -579,8 +581,16 @@ namespace FiringTeamWipePatcher
         {
             var random = new System.Random(seed + 369);
             random.NextDouble(); // never Skip(1): LINQ can skip it without making the roll, so every later one would be wrong
+            return WithBody(random, n => n >= 1f - chance);
+        }
+
+        /// <summary>The same for Lethal Company Enhancer's coin flips. It doesn't roll for saving everything first.</summary>
+        static List<int> Flips() => WithBody(new System.Random(seed + 83), n => n > 0.49);
+
+        static List<int> WithBody(System.Random random, Func<double, bool> isSaved)
+        {
             var saved = new List<bool>();
-            for (int i = 0; i < 11; i++) saved.Add(random.NextDouble() >= 1f - chance);
+            for (int i = 0; i < 11; i++) saved.Add(isSaved(random.NextDouble()));
             return saved.Select(body => saved.Count(s => s) - (body ? 1 : 0)).Distinct().ToList();
         }
 
@@ -895,6 +905,60 @@ namespace FiringTeamWipePatcher
                 if (key != null) SetOther(Rnd, key, usual);
             }
             Check("no warnings", () => Support.Warnings.Any() ? string.Join("; ", Support.Warnings) : null);
+        }
+
+        // ---------------- three more team death mods ----------------
+
+        static IEnumerator MoreRun()
+        {
+            Settings.Enabled.ConfigFile.SaveOnConfigSet = false;
+            const string LCE = "Lethal Company Enhancer", CW = "ConfigurableWipe", DLAS = "DontLoseAllScrap";
+            var more = Deciders.All.Where(d => new[] { LCE, CW, DLAS }.Contains(d.Name)).ToList();
+            Check("all three are installed, with every patch we expect", () => more.Count == 3 && more.All(Deciders.Supported) ? null
+                : string.Join(", ", more.Where(Deciders.Supported).Select(d => d.Name)) + " only");
+            Check("at the start, they're switched off, and one other mod decides", () => more.Any(AnyPatchOn) ? more.First(AnyPatchOn).Name + " is on" : Deciders.On(When.EveryoneDied).Count == 1 ? null : "not just one is on");
+            Check("ScienceBird Tweaks finished loading, so these results include its patches", () => OtherMods.Setting("ScienceBird", Moon) is Found f && OtherMods.InUse(f) ? null : "it didn't");
+            Check("no warnings at the start", () => Support.Warnings.Any() ? string.Join("; ", Support.Warnings) : null);
+            if (failed > 0) yield break;
+
+            foreach (var (owner, name, choice) in new[]
+            {
+                ("Jacobmpp.DontLoseAllScrap", DLAS, "all"),
+                ("Exund.ConfigurableWipe", CW, "all"), ("Exund.ConfigurableWipe", CW, "each"), ("Exund.ConfigurableWipe", CW, "none"),
+                ("mom.llama.enhancer", LCE, "all"), ("mom.llama.enhancer", LCE, "half"), ("mom.llama.enhancer", LCE, "none"),
+            })
+            {
+                string what = $"{name}, scrap = {choice}";
+                Settings.Died.Value = owner;
+                Choose("wipe.scrap", choice, name);
+                yield return Stock(5);
+                yield return EveryoneDies(what);
+                if (choice == "half") Check($"{what}: the same number are left as its random numbers save", () => Flips().Contains(Aboard(ScrapName).Count) && Aboard(GearName).Count == 10 ? null : $"{Counts()}, not {string.Join(" or ", Flips())}");
+                // ConfigurableWipe uses Unity's random numbers, which can't be repeated. All or none of 10 at 50% is about 1 in 500
+                else if (choice == "each") Check($"{what}: some are saved and some are lost, with all the gear", () => Aboard(ScrapName).Count > 0 && Aboard(ScrapName).Count < 10 && Aboard(GearName).Count == 10 ? null : Counts());
+                else Left(what, choice == "all" ? 10 : 0, 10);
+                Check($"{what}: it's still the only one on", () => OnlyThisIsOn(Deciders.All.First(d => d.Owner == owner)));
+            }
+
+            // ConfigurableWipe can lose gear too, which needs the LethalWashing fix
+            Settings.Died.Value = "Exund.ConfigurableWipe";
+            Choose("wipe.scrap", "all", CW);
+            Choose("wipe.gear", "eachkept", CW);
+            SetOther("Exund.ConfigurableWipe", "GearKeepChance", "0");
+            Check("ConfigurableWipe: LethalWashing only protects scrap now", () => Connections.GearIsOn ? null : "it doesn't");
+            yield return Stock(5);
+            yield return EveryoneDies("ConfigurableWipe, gear at 0%");
+            Left("ConfigurableWipe, with a 0% chance of keeping gear", 10, 0);
+            Choose("wipe.gear", "all", CW);
+            yield return Stock(5);
+            yield return EveryoneDies("ConfigurableWipe, gear = all");
+            Left("ConfigurableWipe, gear = all", 10, 10);
+
+            Settings.Enabled.Value = false;
+            Check("turned off, all three are back on, and every patch is in its original order", () => more.FirstOrDefault(d => !PatchesOn(d))?.Name ?? PatchOrder.Difference());
+            Settings.Enabled.Value = true;
+            Check("turned on again, only one is on", () => Deciders.On(When.EveryoneDied).Count == 1 ? null : string.Join(", ", Deciders.On(When.EveryoneDied).Select(d => d.Name)));
+            Check("nothing failed to switch", () => Deciders.Failed.Any() ? string.Join(", ", Deciders.Failed) : null);
         }
 
         // ---------------- when things go wrong ----------------
