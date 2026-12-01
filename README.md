@@ -1,150 +1,161 @@
 # Firing & Team Wipe Patcher
 
-**A patch for modpacks, not a stand-alone mod.** Lethal Company has lots of mods that change what's kept or lost when
-**everyone dies** or **you're fired**, and they often conflict. Firing & Team Wipe Patcher patches several of these mods so they work
-together, and puts their settings in one place: the ship's terminal.
+**A patch for modpacks, not a stand-alone mod.** Lethal Company has lots of mods that change what's kept or lost when **your
+whole team dies** or **you're fired**. With several installed, they often conflict. This is a multi-mod patcher that gets them
+working together, and lets you choose what happens at the ship's terminal.
 
-**It's meant to do nothing on its own.** You need to install it alongside other mods that change what happens when everyone
-dies or you're fired. They do the work, and Firing & Team Wipe Patcher keeps them from getting in each other's way.
+**It does nothing on its own.** Install it alongside other firing or team wipe mods. They do the work, and this keeps them from
+getting in each other's way. **If you want what another mod does, you still need that mod.**
 
-> **This isn't released or ready to use.** Testing has only just started, and some of this may not work yet. It could delete
-> items or furniture from a save. It also changes other mods' settings (see below).
->
-> **The current code still uses the old name, Severance Package, and doesn't match this plan yet.** It still has its own rules for what's kept and lost, and uses them even
-> without any other mods. By default, they keep everything.
+> **This isn't released yet.** It has passed lots of automated game tests, **but only with one player.** Multiplayer still needs
+> to be tested. Back up your saves before you try it.
 
-## It doesn't replace other mods
-**If you want what another mod does, you still need that mod.** For example, to protect what's in the ship's cupboard, use
-[CupboardWipeProtection](https://thunderstore.io/c/lethal-company/p/TheWilczur/CupboardWipeProtection/) (not supported yet).
-At the ship's terminal, you'll choose **what happens**, not which mod does it. For example, if one mod saves half your scrap
-after a team wipe and another saves all of it, you'll pick how much is saved. There's a line for everything your installed mods
-affect, even if only one mod does. **This is in the new version, and has only been tested with one player.** Choices that haven't passed a game test say "not ready yet".
+## How it works
+1. At the ship's terminal, type `firing`.
+2. Pick **What happens when you team wipe** or **What happens when you're fired**. There's a line for everything that your
+   installed mods affect, even if only one mod affects it.
+3. Choose **what happens**, not which mod does it. For example, if one mod saves all your scrap and another saves about half,
+   you can pick "All of it is saved", "Each piece has about a 50% chance of being saved", or the normal game's result.
 
-## What the current code is meant to do
-This is being changed to match the plan above, so some of it may be removed.
+- **You don't need to restart for these choices.** They change in your current lobby, but not while you're being fired or the ship is leaving.
+- **No surprises.** If a choice changes anything else in these two sections, the menu lists it and asks first. If the result isn't
+  what it said, it tries to undo it, and tells you if it can't.
+- **It only switches off the patches that get in the way,** and only while the game is running. It never changes other mods' files,
+  apart from their settings (see below).
+- **Only choices that have passed a game test can be picked.** The rest say "not ready yet".
+- **Until you choose,** if two or more supported mods do the same job, it uses the one that's meant to keep the most. With
+  only one, it leaves that mod alone.
+- **More settings from your mods** has other settings that might be about this. They're found by their wording, or because their mod patches this
+  code, so some might not be related, and some might need a restart.
+- **If it can't start properly, it turns itself off** and tells you. Your other mods keep working as usual, so they might conflict.
 
-- **Set the chance of losing things**, from 0% to 100%, with separate chances for team deaths and being fired. Each piece
-  of scrap, gear, decor, ship upgrade and suit gets its own roll. By default, you keep them all.
-- **Always keep or always lose** the items you list.
-- **When you're fired**, choose the chance of losing the Cruiser and how many credits you keep. **After a team death**,
-  choose how much of the fine to pay.
-- **Change the rules at the ship's terminal** with the `severance` command. You shouldn't need to restart the game or the
-  lobby. By default, only the host can change them. You can let everyone change them, add a PIN, only allow changes at the
-  start of a run, or turn off changes at the terminal.
-- **Show other mods' settings** about team deaths and being fired. It looks for them by their wording, so it can't find
-  them all. They may need a restart if you change them, and they're marked "not confirmed live".
+### Who can make changes
+By default, only the host can, with no PIN. In `BepInEx/config/nine78.firingteamwipepatcher.cfg`, you can let everyone make
+changes, turn off changes at the terminal, ask for a PIN (`0000` by default, so change it), or only allow changes at the start of a run.
 
-## Supported mods
-**"Tested" means a few automated tests by one player, with all these mods installed at once, except where a note says
-otherwise.** It doesn't mean that a mod was tested by itself, or with other players.
+### Other mods' settings
+It only changes another mod's settings when someone picks a choice that needs it, or changes a setting at the terminal. Before
+each file is changed for the first time, it's copied to `BepInEx/config/FiringTeamWipePatcher-backups`. The original values
+are also in `original-values.json` there. Uninstalling this mod doesn't change them back. Some of the host's settings are also
+[used in guests' games](#settings-for-guests) while they're in the lobby, but guests' own values are put back.
 
-### Settings it changes
-It backs up each config file first.
+## Choices
+**"Tested" means it passed automated tests with one player**, and what was really left was checked. Most were tested with
+all the mods that were in the tests installed. Other versions, mod combinations and settings might work differently.
 
-| Mod | What Firing & Team Wipe Patcher does | Tested in the game? |
+### When you team wipe
+| Mod | What you can choose | |
 |---|---|---|
-| [Company R&D](https://thunderstore.io/c/lethal-company/p/9_7_8/CompanyRnD/) | Lets you choose what happens to research, gear effects and stored items when you're fired | Yes, with one player: each setting was changed in the menu, and only changed its own thing after being fired |
-| [Pegasus in a Jar](https://thunderstore.io/c/lethal-company/p/9_7_8/PegasusInAJar/) | Nothing directly. With Company R&D, pegasi left at the Company follow its stored items setting | Not yet |
-| [Lategame Upgrades](https://thunderstore.io/c/lethal-company/p/malco/Lategame_Upgrades/) | Lets you choose whether to keep upgrades when you're fired. Scrap Keeper can still save scrap | Yes, with one player: with the setting changed in the menu, an upgrade was lost or kept after being fired |
-| [GeneralImprovements](https://thunderstore.io/c/lethal-company/p/ShaosilGaming/GeneralImprovements/) | Turns off its saved furniture places, because these rules replace them | Not yet |
-| [ScienceBird Tweaks](https://thunderstore.io/c/lethal-company/p/ScienceBird/ScienceBird_Tweaks/) | Turns off its two settings for keeping scrap, because these rules replace them | Not yet |
-| [Self Sorting Storage](https://thunderstore.io/c/lethal-company/p/Zigzag/SelfSortingStorage/) | Turns on its memory setting, and gives each item in a stack its own roll | Not yet |
-| [Save Our Loot](https://thunderstore.io/c/lethal-company/p/MrHydralisk/SaveOurLoot/) | Changes four settings so that it doesn't remove items after a team death. Bug Mafia is left alone | Not yet |
+| [NoDeathDespawn](https://thunderstore.io/c/lethal-company/p/RaspberryProgramming/NoDeathDespawn/) | All scrap is saved | Tested |
+| [KeepScrap](https://thunderstore.io/c/lethal-company/p/Dammsugare/KeepScrap/) by Dammsugare | All scrap is saved | Tested |
+| [LCNoPropsLost](https://thunderstore.io/c/lethal-company/p/guy7cc/LCNoPropsLost/) | All scrap is saved | Tested |
+| [DontLoseAllScrap](https://thunderstore.io/c/lethal-company/p/Jacobmpp/DontLoseAllScrap/) (deprecated) | All scrap is saved | Tested |
+| [Lethal Company Enhancer](https://thunderstore.io/c/lethal-company/p/Mom_Llama/Lethal_Company_Enhancer/) (deprecated) | All, about half or none of the scrap is saved | Tested |
+| [Save Our Loot](https://thunderstore.io/c/lethal-company/p/MrHydralisk/SaveOurLoot/) | Scrap: all, none, a chance for each piece, or only the cheapest. You can also have a chance of losing each piece of gear. Its Bug Mafia is left alone | Tested |
+| [ScrapLossBalancer](https://thunderstore.io/c/lethal-company/p/ascendtv/ScrapLossBalancer/) | Some of the scrap's value is lost, in total or for each player | Tested |
+| [SafeSoloScrap](https://thunderstore.io/c/lethal-company/p/ButteryStancakes/SafeSoloScrap/) | Only scrap from earlier rounds is saved, in small lobbies (solo by default) | Tested |
+| [PreventLoosingScrap](https://thunderstore.io/c/lethal-company/p/neahyu_friends/PreventLoosingScrap/) | Nothing. Its settings can't be read, but it can be switched off so it doesn't conflict | Only switching it off |
 
-### Conflicting patches it switches off
-Only the patches that conflict are switched off, while the game is running. Their files aren't changed, and the rest of each
-mod is left alone.
-
-| Mod | What it usually does | Tested in the game? |
+### When you're fired
+| Mod | What you can choose | |
 |---|---|---|
-| [NoDeathDespawn](https://thunderstore.io/c/lethal-company/p/RaspberryProgramming/NoDeathDespawn/) | Keeps scrap after a team death | Yes |
-| [KeepScrap](https://thunderstore.io/c/lethal-company/p/Dammsugare/KeepScrap/) by Dammsugare | Keeps scrap after a team death | Yes |
-| [ScrapLossBalancer](https://thunderstore.io/c/lethal-company/p/ascendtv/ScrapLossBalancer/) | Loses some of the scrap after a team death, based on its value | Yes |
-| [DontLoseAllScrap](https://thunderstore.io/c/lethal-company/p/Jacobmpp/DontLoseAllScrap/) (deprecated) | Keeps scrap after a team death | Yes, in the new version |
-| [Lethal Company Enhancer](https://thunderstore.io/c/lethal-company/p/Mom_Llama/Lethal_Company_Enhancer/) (deprecated) | Can keep all, about half or none of the scrap after a team death | Yes, in the new version: all three |
-| [PreventLoosingScrap](https://thunderstore.io/c/lethal-company/p/neahyu_friends/PreventLoosingScrap/) | Changes how much scrap is lost after a team death | Yes |
-| [LCNoPropsLost](https://thunderstore.io/c/lethal-company/p/guy7cc/LCNoPropsLost/) | Keeps scrap after a team death | Yes |
-| [SafeSoloScrap](https://thunderstore.io/c/lethal-company/p/ButteryStancakes/SafeSoloScrap/) | Keeps some scrap after a team death (solo by default) | Partly: its own patch didn't work with these mods |
-| [KeepFurniture](https://thunderstore.io/c/lethal-company/p/PixL/KeepFurniture/) by PixL | Keeps furniture when you're fired | Yes |
-| [PersistentPurchasesRewritten](https://thunderstore.io/c/lethal-company/p/Skydust/PersistentPurchasesRewritten/) (deprecated) | Buys back furniture and suits when you're fired | Yes |
-| [KeepUnlocks](https://thunderstore.io/c/lethal-company/p/ButteryStancakes/KeepUnlocks/) | Buys back some things when you're fired (only suits by default) | Partly: with PersistentPurchases installed, one of its patches couldn't be switched off |
-| [PersistentPurchases](https://thunderstore.io/c/lethal-company/p/TheBeeTeam/PersistentPurchases/) (deprecated) | Buys back furniture and suits when you're fired | Partly: one of its patches couldn't be switched off. See below |
-| [Keep Scrap](https://thunderstore.io/c/lethal-company/p/Bob123/Keep_Scrap/) by Bob123 (deprecated) | Keeps scrap after a team death | Not yet |
-| [LethalCompanyKeepScrap](https://thunderstore.io/c/lethal-company/p/Bob123/LethalCompanyKeepScrap/) by Bob123 (deprecated) | Keeps scrap after a team death | Not yet |
-| [SaveShipItemsOnDeath](https://thunderstore.io/c/lethal-company/p/Kirpichyov/SaveShipItemsOnDeath/) | Keeps scrap after a team death, but lowers its value | No. It might write to the wrong place in the game's memory, so it hasn't been run |
+| [KeepFurniture](https://thunderstore.io/c/lethal-company/p/PixL/KeepFurniture/) by PixL | Furniture, suits, ship upgrades, scrap and gear are kept (see [Separate choices](#separate-choices)) | Tested |
+| [KeepUnlocks](https://thunderstore.io/c/lethal-company/p/ButteryStancakes/KeepUnlocks/) | Furniture, suits and ship upgrades, each kept or lost. By default, kept furniture goes in storage | Tested |
+| [PersistentPurchasesRewritten](https://thunderstore.io/c/lethal-company/p/Skydust/PersistentPurchasesRewritten/) (deprecated) | Keeps most of the base game's furniture, and the green, hazard, pajama and purple suits | Tested |
 
-- **PersistentPurchases** breaks part of the game's code at startup, even without Firing & Team Wipe Patcher's rules. Until you
-  restart the game without it, some patches on that code can't be changed. We suggest removing it. If any patches can't be
-  switched off, the terminal lists them.
-- **BepInEx can only load one of these three:** Dammsugare's KeepScrap, and Bob123's Keep Scrap and LethalCompanyKeepScrap.
-  They all use the same plugin ID.
+### Other lines
+These mods have settings in the menu, but don't decide what happens to everything. They keep working whichever mod decides. If it says
+"not tested", it's only from reading some of the mod's code or its settings.
 
-### Other mods it works with
-| Mod | What Firing & Team Wipe Patcher does | Tested in the game? |
+| Mod | What's in the menu | Tested in the game? |
 |---|---|---|
-| [Scrap Insurance](https://thunderstore.io/c/lethal-company/p/WhiteSpike/Scrap_Insurance/) | If you've bought insurance, it can still save scrap after a team death | Installed in the tests, but insurance wasn't bought |
-| [Buttery Fixes](https://thunderstore.io/c/lethal-company/p/ButteryStancakes/ButteryFixes/) | Can stop it from removing a Cruiser you're keeping, or kept items inside it, when you're fired | Installed in the tests, but there wasn't a Cruiser |
+| [Company R&D](https://thunderstore.io/c/lethal-company/p/9_7_8/CompanyRnD/) | Fired: research, active gear effects, items stored at the Company, and unfinished research. [Pegasus in a Jar](https://thunderstore.io/c/lethal-company/p/9_7_8/PegasusInAJar/) (not tested) also follows its stored items setting | Yes: each setting only changed its own thing |
+| [Lategame Upgrades](https://thunderstore.io/c/lethal-company/p/malco/Lategame_Upgrades/) | Fired: whether its upgrades are kept. Team wipe: Scrap Keeper | Keeping upgrades: yes, with one upgrade. Scrap Keeper: not tested |
+| [GeneralImprovements](https://thunderstore.io/c/lethal-company/p/ShaosilGaming/GeneralImprovements/) | Fired: which furniture stays where it was, and remembering suits. Team wipe: extra quota money | Furniture: yes, without a restart. The rest: not tested |
+| [ScienceBird Tweaks](https://thunderstore.io/c/lethal-company/p/ScienceBird/ScienceBird_Tweaks/) | Fired: the starting moon (the menu shows it, but can't change it yet). Team wipe: scrap worth nothing, and scrap on a list | The moon: yes. The rest: not tested. See the warning below |
+| [LethalWashing](https://thunderstore.io/c/lethal-company/p/Snowlance/LethalWashing/) | Team wipe: scrap worth nothing | Its default, yes. Changing it: not tested |
+| [Scrap Insurance](https://thunderstore.io/c/lethal-company/p/WhiteSpike/Scrap_Insurance/) | Team wipe: its price. If the crew has bought it, it still works | It works: yes, but the tests turned it on without buying it. The price: not tested |
+| [Self Sorting Storage](https://thunderstore.io/c/lethal-company/p/Zigzag/SelfSortingStorage/) | Team wipe: whether its smart cupboard keeps its list of items | Not tested |
+| [ShipInventory](https://thunderstore.io/c/lethal-company/p/WarperSan/ShipInventory/) (deprecated) | What's kept in its storage | Not tested |
+| [ShipInventoryUpdated](https://thunderstore.io/c/lethal-company/p/LethalCompanyModding/ShipInventoryUpdated/) | What's kept in its storage after a team wipe. It always loses everything in it when you're fired | Not tested |
+| [Remnants](https://thunderstore.io/c/lethal-company/p/KawaiiBone/Remnants/) | Team wipe: whether the items it adds are lost | Not tested |
+| [NoQuota](https://thunderstore.io/c/lethal-company/p/AlexTheDragonnn/NoQuota/) | Says that missing the quota doesn't get you fired. It has no settings | Installed in the tests, but missing a quota wasn't tested |
+| [CupboardWipeProtection](https://thunderstore.io/c/lethal-company/p/TheWilczur/CupboardWipeProtection/) | Team wipe: what it protects in the cupboard, and the most that can be worth | **Not supported yet.** Its settings are shown, but it might conflict |
+| [SimpleTeamLives](https://thunderstore.io/c/lethal-company/p/Rudeman/SimpleTeamLives/) | Team wipe: team lives, and whether scrap is saved | **Not supported yet.** Its settings are shown, but it might conflict |
 
-### Fixes for mods that break each other
-These are in the new version, which is still being built. They don't change what either mod does. They only let both work at once.
+**With any other mod that can change this, the host gets a warning if we find one.** Its patches are left alone, and the menu says
+that results might be wrong. We tested this with a small pretend mod. Not every mod can be found, such as ones that
+remove items in an unusual way. Fines aren't included, because the game charges them whenever anyone dies.
+
+## Fixes
+Some mods break each other, or put things in the wrong place. These fixes don't add any rules of their own. **They only work with the exact
+versions listed.** With other versions, choices that need a fix can't be picked. If a known problem affects your mods, the host gets a warning.
 
 | Mods | The problem | The fix | Tested in the game? |
 |---|---|---|---|
-| [LCNoPropsLost](https://thunderstore.io/c/lethal-company/p/guy7cc/LCNoPropsLost/) 1.0.0 and [Scrap Insurance](https://thunderstore.io/c/lethal-company/p/WhiteSpike/Scrap_Insurance/) (plugin version 1.0.2) | Scrap Insurance changes the code LCNoPropsLost looks for, so LCNoPropsLost saves nothing | LCNoPropsLost's patch runs first | Yes: it saves all the scrap again. It saves it all with insurance too, so this doesn't show that insurance still works |
-| [SafeSoloScrap](https://thunderstore.io/c/lethal-company/p/ButteryStancakes/SafeSoloScrap/) 2.1.1 and Scrap Insurance (plugin version 1.0.2) | Scrap Insurance changes the code SafeSoloScrap looks for, so SafeSoloScrap saves nothing | SafeSoloScrap's patch runs first | Yes: it saves only the old scrap, and insurance still saves it all. The test turned insurance on with Scrap Insurance's own code, not by buying it at the terminal |
+| [LCNoPropsLost](https://thunderstore.io/c/lethal-company/p/guy7cc/LCNoPropsLost/) 1.0.0 and [Scrap Insurance](https://thunderstore.io/c/lethal-company/p/WhiteSpike/Scrap_Insurance/) (plugin version 1.0.2) | Scrap Insurance changes the code LCNoPropsLost looks for, so LCNoPropsLost saves nothing | LCNoPropsLost's patch runs first | Yes: it saves all the scrap. It saves it all with insurance too, so this doesn't show that insurance still works with it |
+| [SafeSoloScrap](https://thunderstore.io/c/lethal-company/p/ButteryStancakes/SafeSoloScrap/) 2.1.1 and [Scrap Insurance](https://thunderstore.io/c/lethal-company/p/WhiteSpike/Scrap_Insurance/) (plugin version 1.0.2) | Scrap Insurance changes the code SafeSoloScrap looks for, so SafeSoloScrap saves nothing | SafeSoloScrap's patch runs first | Yes: it only saves the older scrap, and insurance still saves it all |
 | [Save Our Loot](https://thunderstore.io/c/lethal-company/p/MrHydralisk/SaveOurLoot/) 1.5.4 and [LethalWashing](https://thunderstore.io/c/lethal-company/p/Snowlance/LethalWashing/) 1.4.1 | LethalWashing protects everything worth nothing, and that includes gear. So Save Our Loot can't make you lose any | After a team wipe, LethalWashing only protects scrap if Save Our Loot decides what's lost | Yes: with a 100% chance of losing gear, it was all lost, and LethalWashing still saved scrap worth nothing |
-| [PersistentPurchasesRewritten](https://thunderstore.io/c/lethal-company/p/Skydust/PersistentPurchasesRewritten/) 1.0.0 | When you're fired, it puts kept furniture that you've never moved outside the ship | That furniture stays where the game puts it | Yes: the unmoved TV and table stayed inside the ship, and a TV that had been moved went back to where it was |
+| [PersistentPurchasesRewritten](https://thunderstore.io/c/lethal-company/p/Skydust/PersistentPurchasesRewritten/) 1.0.0 | When you're fired, kept furniture that you've never moved ends up outside the ship | That furniture stays where the game puts it | Yes: an unmoved TV and table stayed inside the ship, and a TV that had been moved went back to its spot |
 
-**ScienceBird Tweaks and Self Sorting Storage:** [ScienceBird Tweaks](https://thunderstore.io/c/lethal-company/p/ScienceBird/ScienceBird_Tweaks/) 4.7.5 can't finish loading with
-[Self Sorting Storage](https://thunderstore.io/c/lethal-company/p/Zigzag/SelfSortingStorage/) 1.5.3 if any of these ScienceBird settings are on: Keep Worthless Scrap, Keep Specific Scrap,
-or SSS Smart Cupboard + Mrov Terminal Stock (with TerminalFormatter). Many of its tweaks stay off. We don't have a fix yet, but the new version warns the host.
-In our test, turning Keep Worthless Scrap and the terminal stock setting off before starting the game let it finish loading, with Keep Specific Scrap already off.
-Our earlier tests with all the mods had this problem, so they didn't include those parts of ScienceBird Tweaks. They're being run again.
+### Warning: ScienceBird Tweaks and Self Sorting Storage
+[ScienceBird Tweaks](https://thunderstore.io/c/lethal-company/p/ScienceBird/ScienceBird_Tweaks/) 4.7.5 can't finish loading with
+[Self Sorting Storage](https://thunderstore.io/c/lethal-company/p/Zigzag/SelfSortingStorage/) 1.5.3 if any of these ScienceBird
+settings are on: Keep Worthless Scrap, Keep Specific Scrap, or SSS Smart Cupboard + Mrov Terminal Stock (with TerminalFormatter).
+**Many of its tweaks stay off, even without this mod.** We don't have a fix, but the host should get a warning (not tested). In our
+tests, it loaded fully after Keep Worthless Scrap and the terminal stock setting were turned off before starting the game. Keep
+Specific Scrap was already off. The main tests were run again with it fully loaded, and they all passed.
 
-### Choices it separates
-This is also in the new version. Some mods decide several things at once, so this lets you choose them one at a time. **You still
-need the mod that does it.**
+## Separate choices
+Some mods decide several things at once. This lets you choose them one at a time, but **you still need the mod that does it.**
 
-| Mod | The problem | What you can choose | Tested in the game? |
-|---|---|---|---|
-| [KeepFurniture](https://thunderstore.io/c/lethal-company/p/PixL/KeepFurniture/) by PixL 1.0.0 | When you're fired, it keeps furniture, suits, ship upgrades, scrap and gear all together | Scrap and gear, each kept or lost separately. Another mod, such as KeepUnlocks or PersistentPurchasesRewritten, or the normal game can decide the rest. Kept items on furniture that's removed are moved to the floor first | Yes, with one player: 12 combinations, with items on a table that was removed. Moving items in other players' games needs a second player to test |
-| KeepFurniture by PixL 1.0.0, while it decides | Without a mod like KeepUnlocks, losing furniture also loses suits and ship upgrades | Furniture, suits and ship upgrades, each kept or lost separately. Furniture that comes with the ship always stays | Yes, with one player: 9 combinations. It also checked what was saved, but didn't reload the save |
-
-### Settings it shares with guests
-This is also in the new version. Most of these mods only use the host's settings, or already send them to guests. For the ones
-below, every player's game uses its own, so the host's settings are sent to guests when they join and whenever they change. They're
-only used in that lobby. They shouldn't be left in guests' config files, and guests get their own settings back when they leave.
-If the game crashes, they're put back the next time it opens. Guests need the same version of the mod.
-
-| Mod | Settings | Tested in the game? |
+| Mod | What you can choose separately | Tested in the game? |
 |---|---|---|
-| [GeneralImprovements](https://thunderstore.io/c/lethal-company/p/ShaosilGaming/GeneralImprovements/) | Which furniture stays where it was when you're fired, and whether players' suits are remembered | Partly, with one player: the furniture setting changed without a restart. Suits haven't been tested |
-| [ScienceBird Tweaks](https://thunderstore.io/c/lethal-company/p/ScienceBird/ScienceBird_Tweaks/) | The moon you start at after being fired. Without this, players could go to different moons | Partly, with one player: it changed without a restart, and the ship went there after being fired |
+| [KeepFurniture](https://thunderstore.io/c/lethal-company/p/PixL/KeepFurniture/) by PixL 1.0.0 | Scrap and gear. KeepFurniture, KeepUnlocks, PersistentPurchasesRewritten or the normal game can decide the rest | Yes: 12 combinations, with items on a table |
+| KeepFurniture by PixL 1.0.0, while it decides | Furniture, suits and ship upgrades too. Furniture that comes with the ship always stays | Yes: 9 combinations, including what was saved. The save wasn't reloaded, and furniture and suits from mods weren't tested |
 
-**Sending settings between players needs a second player to test.** If we don't know how a mod uses a setting, the terminal
-says it might not change for guests.
+In the game, items on furniture are lost if that furniture is removed. While something is chosen separately, kept items are moved to the
+floor first. Items in Self Sorting Storage's smart cupboard haven't been tested, and one can stand for a whole stack. If our code
+hits an error while deciding whether to keep an item that's about to be removed, the item is kept.
 
-### Mods that don't work with this version of the game
-[ConfigurableWipe](https://thunderstore.io/c/lethal-company/p/Exund/ConfigurableWipe/) 0.1.0 uses game code that's gone. In our test, the round **never finished after everyone died.** Other rounds can get stuck
-too, because its patch runs at the end of every round. The new version looks for patches that use missing code. It's meant to switch off ConfigurableWipe's patch and tell the host, and to warn the host about mods
-it doesn't know. **In a game test, it found ConfigurableWipe's problem before the first round, kept its patch off and warned the host.** Rounds then finished normally. The warning for mods it
-doesn't know hasn't been tested yet. If our mod is turned off, ConfigurableWipe's patch is back on, so we suggest removing it.
+## Settings for guests
+The host decides. **Everyone should have this mod, and the same versions of their other mods.** Most of these mods' settings are only used by the host, or their own
+mod sends them to guests. Every player's game uses its own copy of the settings below, so the host's are sent when someone
+joins and whenever they change. They're only used in that lobby, and guests get their own back when they leave. After
+a crash, they're put back the next time the game opens. If a guest can't use one, they keep their own, and both players should get a warning.
 
-### Not supported yet
-- [CupboardWipeProtection](https://thunderstore.io/c/lethal-company/p/TheWilczur/CupboardWipeProtection/): its code has been
-  partly read, but it hasn't been tested with Firing & Team Wipe Patcher.
+| Mod | Settings |
+|---|---|
+| [GeneralImprovements](https://thunderstore.io/c/lethal-company/p/ShaosilGaming/GeneralImprovements/) | Which furniture stays where it was when you're fired, and whether players' suits are remembered |
+| [ScienceBird Tweaks](https://thunderstore.io/c/lethal-company/p/ScienceBird/ScienceBird_Tweaks/) | The moon you start at after being fired. Without this, players could go to different moons |
 
-If you use another mod that changes what's lost, the terminal might list its settings or patches. That doesn't mean it's
-supported. Some mods can't be found or switched off, such as ones that delete items in an unusual way or add things back later.
+**None of this has been tested between two players.** With one player, we tested using the settings, refusing bad ones, not saving the host's
+values to the config, and putting the player's own settings back, including after a pretend crash. If we don't know how a
+mod uses a setting, the menu says it might not change for guests.
 
-## Before you use it
-**It changes other mods' settings the first time you run it.** It backs up each config file first, in
-`BepInEx/config/SeverancePackage-backups`. Turning off `ChangeOtherMods` puts conflicting patches back if it can, and stops it
-from changing any more settings. It doesn't change settings back: their old values are in `original-values.json` in that folder.
+## Mods that can't be used
+The menu never offers these mods' choices.
 
-The host's rules are used. Everyone needs the mod for furniture, credits and fines to match. It needs
+| Mod | Why |
+|---|---|
+| [ConfigurableWipe](https://thunderstore.io/c/lethal-company/p/Exund/ConfigurableWipe/) | Version 0.1.0 uses game code that's gone. In our test, **the round never finished** after everyone died. Any round can get stuck, because its patch runs at the end of all of them. **This mod finds the problem, keeps that patch off and warns the host** (tested). If you turn this mod off, that patch comes back, so we suggest removing ConfigurableWipe |
+| [Keep Scrap](https://thunderstore.io/c/lethal-company/p/Bob123/Keep_Scrap/) (deprecated) and [LethalCompanyKeepScrap](https://thunderstore.io/c/lethal-company/p/Bob123/LethalCompanyKeepScrap/) (deprecated), both by Bob123 | They use game code that's gone. This should be found, with a warning for the host, but that's only been checked outside the game. They also share a plugin ID with Dammsugare's KeepScrap, so BepInEx only loads one of the three |
+| [SaveShipItemsOnDeath](https://thunderstore.io/c/lethal-company/p/Kirpichyov/SaveShipItemsOnDeath/) | It might write to the wrong place in the game's memory, so we haven't run it |
+| [LethalUtilities](https://thunderstore.io/c/lethal-company/p/kyxino/LethalUtilities/) (deprecated) | From reading its code: if it's set to lose nothing, it tells the game that nobody died, and never changes that back |
+| [PersistentPurchases](https://thunderstore.io/c/lethal-company/p/TheBeeTeam/PersistentPurchases/) (deprecated) | It breaks the code that resets your save when the game starts, so other mods' patches on that code can't be switched. We suggest using PersistentPurchasesRewritten or KeepUnlocks instead |
+
+Before a supported mod can decide, this mod checks whether its patches use game code that's gone. If they do, they're kept off.
+For mods it doesn't support, the host only gets a warning (that part isn't tested). It only checks each patch's own code.
+
+## What it needs
 [Interactive Terminal API](https://thunderstore.io/c/lethal-company/p/WhiteSpike/Interactive_Terminal_API/).
 
 ## Building
-You need the game, plus a mod profile with Interactive Terminal API and Self Sorting Storage (it's only needed for building).
-Change the folders in the `.csproj` to match yours, then run `dotnet build -c Release src/SeverancePackage`.
+You need the game, plus a mod profile with Interactive Terminal API. Change the folders in the `.csproj` to match yours, then run
+`dotnet build -c Release src/FiringTeamWipePatcher`.
+
+- **`roster.json`** (next to the code) is the list of everything that can happen and which mods affect it. Run
+  `tools/check_roster.py` and `tools/plan_test` after changing it, and `tools/check_readme.py` after changing it or this README.
+- **`tools/health_test`** looks for missing game code in mods, without running them. Use it before running any new mod.
+- **`tools/selftest.sh`** runs the game tests. It only uses its own `FTWP-` test profiles, backs up all your saves first, and puts them
+  back once the game closes.
