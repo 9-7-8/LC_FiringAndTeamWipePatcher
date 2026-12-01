@@ -265,7 +265,7 @@
         {
           "id": "listed", "text": "Most of the base game's furniture is kept",
           "by": [
-            { "mod": "PersistentPurchasesRewritten", "status": "read", "fix": { "version": "1.0.0" }, "set": { "General|KeepFurnitures": "true" },
+            { "mod": "PersistentPurchasesRewritten", "status": "tested", "fix": { "version": "1.0.0" }, "set": { "General|KeepFurnitures": "true" },
               "and": [ { "at": "General|KeepPlacement", "not": "true", "text": ", and put in storage" } ],
               "why": "It puts furniture that has never been moved at (0, 0, 0), outside the ship, so it needs our fix. Earlier tests only checked that it existed, not where it was. It only keeps 18 pieces it knows by name, and each has its own setting (under More settings). It doesn't keep ship upgrades or furniture from mods." }
           ]
@@ -326,14 +326,14 @@
     {
       "id": "fired.scrap", "when": "fired", "label": "Scrap on the ship", "kind": "choice",
       "choices": [
-        { "id": "kept", "text": "All of it is kept", "by": [ { "mod": "KeepFurniture", "status": "tested", "split": { "version": "1.0.0.0", "tested": [] }, "also": { "fired.furniture": "kept", "fired.suits": "kept", "fired.upgrades": "kept", "fired.gear": "kept" }, "why": "It's the only mod we've found that does this." } ] },
+        { "id": "kept", "text": "All of it is kept", "by": [ { "mod": "KeepFurniture", "status": "tested", "split": { "version": "1.0.0.0", "tested": ["KeepFurniture", "KeepUnlocks", "PersistentPurchasesRewritten", "normal game"] }, "also": { "fired.furniture": "kept", "fired.suits": "kept", "fired.upgrades": "kept", "fired.gear": "kept" }, "why": "It's the only mod we've found that does this." } ] },
         { "id": "lost", "text": "All of it is lost, like the normal game", "normal_game": true, "by": [] }
       ]
     },
     {
       "id": "fired.gear", "when": "fired", "label": "Gear on the ship", "kind": "choice",
       "choices": [
-        { "id": "kept", "text": "All of it is kept", "by": [ { "mod": "KeepFurniture", "status": "tested", "split": { "version": "1.0.0.0", "tested": [] }, "also": { "fired.furniture": "kept", "fired.suits": "kept", "fired.upgrades": "kept", "fired.scrap": "kept" } } ] },
+        { "id": "kept", "text": "All of it is kept", "by": [ { "mod": "KeepFurniture", "status": "tested", "split": { "version": "1.0.0.0", "tested": ["KeepFurniture", "KeepUnlocks", "PersistentPurchasesRewritten", "normal game"] }, "also": { "fired.furniture": "kept", "fired.suits": "kept", "fired.upgrades": "kept", "fired.scrap": "kept" } } ] },
         { "id": "lost", "text": "All of it is lost, like the normal game", "normal_game": true, "by": [] }
       ]
     },

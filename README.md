@@ -92,7 +92,7 @@ These are in the new version, which is still being built. They don't change what
 | [SafeSoloScrap](https://thunderstore.io/c/lethal-company/p/ButteryStancakes/SafeSoloScrap/) 2.1.1 and Scrap Insurance (plugin version 1.0.2) | Scrap Insurance changes the code SafeSoloScrap looks for, so SafeSoloScrap saves nothing | SafeSoloScrap's patch runs first | Yes: it saves only the old scrap, and insurance still saves it all. The test turned insurance on with Scrap Insurance's own code, not by buying it at the terminal |
 | [Save Our Loot](https://thunderstore.io/c/lethal-company/p/MrHydralisk/SaveOurLoot/) 1.5.4 and [LethalWashing](https://thunderstore.io/c/lethal-company/p/Snowlance/LethalWashing/) 1.4.1 | LethalWashing protects everything worth nothing, and that includes gear. So Save Our Loot can't make you lose any | After a team wipe, LethalWashing only protects scrap if Save Our Loot decides what's lost | Yes: with a 100% chance of losing gear, it was all lost, and LethalWashing still saved scrap worth nothing |
 | [ConfigurableWipe](https://thunderstore.io/c/lethal-company/p/Exund/ConfigurableWipe/) 0.1.0 and LethalWashing 1.4.1 | The same | The same | Not yet. It's from reading their code |
-| [PersistentPurchasesRewritten](https://thunderstore.io/c/lethal-company/p/Skydust/PersistentPurchasesRewritten/) 1.0.0 | When you're fired, it puts kept furniture that you've never moved outside the ship | That furniture stays where the game puts it | The problem, yes. The fix, not yet, so its furniture choice can't be picked |
+| [PersistentPurchasesRewritten](https://thunderstore.io/c/lethal-company/p/Skydust/PersistentPurchasesRewritten/) 1.0.0 | When you're fired, it puts kept furniture that you've never moved outside the ship | That furniture stays where the game puts it | Yes: the unmoved TV and table stayed inside the ship. Furniture that has been moved hasn't been tested |
 
 ### Choices it separates
 This is also in the new version. Some mods decide several things at once, so this lets you choose them one at a time. **You still
@@ -100,7 +100,7 @@ need the mod that does it.**
 
 | Mod | The problem | What you can choose | Tested in the game? |
 |---|---|---|---|
-| [KeepFurniture](https://thunderstore.io/c/lethal-company/p/PixL/KeepFurniture/) by PixL 1.0.0 | When you're fired, it keeps furniture, suits, ship upgrades, scrap and gear all together | Scrap and gear, each kept or lost separately. Another mod, such as KeepUnlocks or PersistentPurchasesRewritten, or the normal game can decide the rest. Kept items on furniture that's removed are moved to the floor first | Not yet, so it can't be picked. Moving items in other players' games will need a second player to test |
+| [KeepFurniture](https://thunderstore.io/c/lethal-company/p/PixL/KeepFurniture/) by PixL 1.0.0 | When you're fired, it keeps furniture, suits, ship upgrades, scrap and gear all together | Scrap and gear, each kept or lost separately. Another mod, such as KeepUnlocks or PersistentPurchasesRewritten, or the normal game can decide the rest. Kept items on furniture that's removed are moved to the floor first | Yes, with one player: 12 combinations, with items on a table that was removed. Moving items in other players' games needs a second player to test |
 
 ### Not supported yet
 - [CupboardWipeProtection](https://thunderstore.io/c/lethal-company/p/TheWilczur/CupboardWipeProtection/): its code has been
