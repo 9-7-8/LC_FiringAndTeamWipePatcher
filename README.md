@@ -94,6 +94,12 @@ These are in the new version, which is still being built. They don't change what
 | [ConfigurableWipe](https://thunderstore.io/c/lethal-company/p/Exund/ConfigurableWipe/) 0.1.0 and LethalWashing 1.4.1 | The same | The same | Not yet. It's from reading their code |
 | [PersistentPurchasesRewritten](https://thunderstore.io/c/lethal-company/p/Skydust/PersistentPurchasesRewritten/) 1.0.0 | When you're fired, it puts kept furniture that you've never moved outside the ship | That furniture stays where the game puts it | Yes: the unmoved TV and table stayed inside the ship, and a TV that had been moved went back to where it was |
 
+**ScienceBird Tweaks and Self Sorting Storage:** [ScienceBird Tweaks](https://thunderstore.io/c/lethal-company/p/ScienceBird/ScienceBird_Tweaks/) 4.7.5 can't finish loading with
+[Self Sorting Storage](https://thunderstore.io/c/lethal-company/p/Zigzag/SelfSortingStorage/) 1.5.3 if any of these ScienceBird settings are on: Keep Worthless Scrap, Keep Specific Scrap,
+or SSS Smart Cupboard + Mrov Terminal Stock (with TerminalFormatter). Many of its tweaks stay off. We don't have a fix yet, but the new version warns the host.
+Turning those settings off and restarting should work, but **this hasn't been tested yet.** Our earlier tests with all the mods had this problem, so they didn't
+include those parts of ScienceBird Tweaks.
+
 ### Choices it separates
 This is also in the new version. Some mods decide several things at once, so this lets you choose them one at a time. **You still
 need the mod that does it.**
@@ -110,7 +116,7 @@ If the game crashes, they're put back the next time it opens. Guests need the sa
 
 | Mod | Settings | Tested in the game? |
 |---|---|---|
-| [GeneralImprovements](https://thunderstore.io/c/lethal-company/p/ShaosilGaming/GeneralImprovements/) | Which furniture stays where it was when you're fired, and whether players' suits are remembered | Not yet |
+| [GeneralImprovements](https://thunderstore.io/c/lethal-company/p/ShaosilGaming/GeneralImprovements/) | Which furniture stays where it was when you're fired, and whether players' suits are remembered | Partly, with one player: the furniture setting changed without a restart. Suits haven't been tested |
 | [ScienceBird Tweaks](https://thunderstore.io/c/lethal-company/p/ScienceBird/ScienceBird_Tweaks/) | The moon you start at after being fired. Without this, players could go to different moons | Not yet |
 
 **Sending settings between players needs a second player to test.** If we don't know how a mod uses a setting, the terminal

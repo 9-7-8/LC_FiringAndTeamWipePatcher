@@ -51,7 +51,7 @@ namespace FiringTeamWipePatcher
             var list = new List<Sent>();
             if (!Settings.Enabled.Value) return list; // then guests go back to their own
             foreach (var (mod, setting) in Sendable)
-                if (OtherMods.Setting(mod, setting.At) is Found f)
+                if (OtherMods.Setting(mod, setting.At) is Found f && OtherMods.InUse(f))
                     list.Add(new Sent { Mod = mod, At = setting.At, Value = f.Entry.GetSerializedValue(), Version = f.Mod.Metadata.Version.ToString() });
             return list;
         }

@@ -114,6 +114,10 @@ namespace FiringTeamWipePatcher
             if (Safety.Off != null) return;
             if (Enum.GetValues(typeof(When)).Cast<When>().Any(w => Deciders.SwitchedTo(w) != null))
                 Tell("Your firing and team wipe mods are set to work together. To choose what happens, type firing at the terminal.");
+            // if ScienceBird Tweaks finished loading, this patch is always there
+            if (OtherMods.Installed("ScienceBird") != null && OtherMods.Setting("ScienceBird", "3. General Tweaks|Starting Moon") is Found moon && !OtherMods.InUse(moon))
+                Warn("ScienceBird Tweaks didn't finish loading, so many of its tweaks are off." + (OtherMods.Installed("SelfSortingStorage") == null ? " See the log."
+                    : " Self Sorting Storage 1.5.3 can cause this. Turn off ScienceBird's Keep Worthless Scrap, Keep Specific Scrap and SSS Smart Cupboard + Mrov Terminal Stock settings, then restart."));
             var unsupported = NotSupported();
             if (unsupported.Count > 0)
                 Warn($"Not supported: {string.Join(", ", unsupported.Select(m => m.Metadata.Name))}. They might conflict with other mods. We haven't switched off their patches.");

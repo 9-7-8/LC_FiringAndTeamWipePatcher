@@ -22,7 +22,7 @@ STATUS = {'tested', 'seen', 'read', 'failed', 'blocked'}
 ALLOWED = {
     'line': {'id', 'when', 'label', 'kind', 'choices', 'by'}, 'choice': {'id', 'text', 'by', 'normal_game'},
     'entry': {'mod', 'status', 'text', 'value', 'unit', 'start', 'set', 'settings', 'and', 'also', 'fix', 'split', 'why'},
-    'setting': {'at', 'unit', 'label', 'note', 'guests', 'again', 'live', 'rebuild'}, 'and': {'at', 'is', 'not', 'unit', 'text'},
+    'setting': {'at', 'unit', 'label', 'note', 'guests', 'again', 'needs', 'live', 'rebuild'}, 'and': {'at', 'is', 'not', 'unit', 'text'},
     'mod': {'plugin', 'harmony', 'page', 'off', 'guests'}}
 problems, notes, counts = [], [], {'config': 0, 'code': 0}
 

@@ -122,7 +122,7 @@ namespace FiringTeamWipePatcher
             }
 
             // everything else that might be about this, by mod, because we don't know what it does
-            var rest = OtherMods.Find().Where(f => lines.All(l => l.Shown.Id != SettingId(f))).GroupBy(f => f.Mod.Metadata.GUID)
+            var rest = OtherMods.Find().Where(f => OtherMods.InUse(f) && lines.All(l => l.Shown.Id != SettingId(f))).GroupBy(f => f.Mod.Metadata.GUID)
                 .OrderBy(g => g.First().Mod.Metadata.Name, StringComparer.OrdinalIgnoreCase);
             foreach (var mod in rest)
             {
@@ -175,8 +175,10 @@ namespace FiringTeamWipePatcher
                 if (decider != null && now.Deciding != decider) continue;
                 if (entry.Text != null) texts.Add($"{entry.Text} ({OtherMods.Installed(entry.Mod).Metadata.Name})");
                 bool many = line.By.Count(e => IsHere(e, now.When)) > 1;
-                foreach (var s in entry.Settings)
-                    if (OtherMods.Setting(entry.Mod, s.At) is Found f)
+                var found = entry.Settings.Select(s => (s, f: OtherMods.Setting(entry.Mod, s.At))).Where(x => x.f != null).ToList();
+                if (found.Any(x => !OtherMods.InUse(x.f))) texts.Add($"{OtherMods.Installed(entry.Mod).Metadata.Name} isn't using some of its settings for this");
+                foreach (var (s, f) in found)
+                    if (OtherMods.InUse(f))
                         AddSetting(lines, events, f, shown.Section, shown.Id, s.Label + (many ? $" ({f.Mod.Metadata.Name})" : ""), s);
             }
             var inside = lines.Skip(first).Select(l => l.Shown).ToList();

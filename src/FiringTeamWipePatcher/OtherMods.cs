@@ -228,15 +228,31 @@ namespace FiringTeamWipePatcher
             return found.Known.Again == null || StartOfRound.Instance == null ? problem : RunAgain(found) ?? problem; // with no lobby, it'll run when one starts
         }
 
+        /// <summary>False if its mod's patches for this setting aren't on, so it does nothing. For example, if ScienceBird Tweaks
+        /// didn't finish loading.</summary>
+        internal static bool InUse(Found found)
+        {
+            if (found.Known?.Again != null && AgainPatch(found) == null) return false;
+            if (found.Known?.Needs == null) return true;
+            var parts = found.Known.Needs.Split('|');
+            var type = typeof(StartOfRound).Assembly.GetType(parts[0]);
+            return type != null && Deciders.PatchesOn(AccessTools.Method(type, parts[1])).Any(p => PluginOf(p.patch) == found.Mod);
+        }
+
+        static Patch AgainPatch(Found found)
+        {
+            var parts = found.Known.Again.Split('|');
+            return Deciders.PatchesOn(AccessTools.Method(typeof(StartOfRound), "Start")).Select(p => p.patch)
+                .FirstOrDefault(p => p.PatchMethod.DeclaringType?.Name == parts[0] && p.PatchMethod.Name == parts[1] && PluginOf(p) == found.Mod);
+        }
+
         /// <summary>The moon that the game itself starts at, saved as the lobby starts.</summary>
         internal static int GamesPlanet;
 
         /// <summary>Runs the mod's own code for a starting lobby again. Its code doesn't go back to the game's own moon, so start there.</summary>
         static string RunAgain(Found found)
         {
-            var parts = found.Known.Again.Split('|');
-            var patch = Deciders.PatchesOn(AccessTools.Method(typeof(StartOfRound), "Start")).Select(p => p.patch)
-                .FirstOrDefault(p => p.PatchMethod.DeclaringType?.Name == parts[0] && p.PatchMethod.Name == parts[1] && PluginOf(p) == found.Mod);
+            var patch = AgainPatch(found);
             if (patch == null) return $"{found.Mod.Metadata.Name}'s code for it isn't being used, so a new lobby is needed";
             try
             {

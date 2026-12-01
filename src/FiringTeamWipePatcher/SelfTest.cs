@@ -464,6 +464,8 @@ namespace FiringTeamWipePatcher
                 foreach (var p in o.Picks.Where(_ => o.Id.StartsWith("line|")))
                     Note($"    {(p.Now ? "(now) " : "")}{p.Text}{(p.Off == "" ? "" : $" ({p.Off})")}{(p.Changes.Count == 0 ? "" : " [also changes " + string.Join("; ", p.Changes) + "]")}");
             }
+            Check("ScienceBird Tweaks finished loading, so these results include its patches", () =>
+                OtherMods.Setting("ScienceBird", Moon) is Found f && OtherMods.InUse(f) ? null : "it didn't");
             Check("the menu has a line for everything an installed mod affects, and no others", () =>
             {
                 var shown = Options.ForMenu().Where(o => o.Id.StartsWith("line|")).Select(o => o.Id.Substring(5)).ToList();
@@ -801,6 +803,7 @@ namespace FiringTeamWipePatcher
             Check("it sends the three settings that need it, and no others", () => string.Join(", ", sent.Select(s => s.At).OrderBy(a => a)) == string.Join(", ", new[] { Places, Suits, Moon }.OrderBy(a => a)) ? null : string.Join(", ", sent.Select(s => s.At)));
             string places = Now("GeneralImprovements", Places), suits = Now("GeneralImprovements", Suits), moon = Now("ScienceBird", Moon), crd = Now("CompanyRnD", "Getting fired|KeepScrap");
             Check("the settings start at their defaults", () => places == "StartingFurniture" && suits == "true" && moon == "Experimentation" && crd == "true" ? null : $"{places}, {suits}, {moon}, {crd}");
+            Check("ScienceBird Tweaks finished loading", () => OtherMods.InUse(OtherMods.Setting("ScienceBird", Moon)) ? null : "its starting moon patch isn't on");
             string gi = OnDisk("GeneralImprovements", Places), sb = OnDisk("ScienceBird", Moon);
             int cupboard = Find("Cupboard"), assurance = Array.FindIndex(Ship.levels, l => l.PlanetName.Contains("Assurance"));
             Check("find the cupboard and Assurance", () => cupboard >= 0 && assurance >= 0 && Ship.defaultPlanet != assurance ? null : $"{cupboard}, {assurance}, {Ship.defaultPlanet}");

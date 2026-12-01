@@ -94,6 +94,8 @@ namespace FiringTeamWipePatcher
         public string Guests { get; set; }
         /// <summary>The mod only reads this as a lobby starts, so its code for that has to run again (OtherMods.Use).</summary>
         public string Again { get; set; }
+        /// <summary>The game method (Type|Method) that the mod has to have a patch on, or this setting does nothing.</summary>
+        public string Needs { get; set; }
         /// <summary>From reading its code, it's used when the event happens, so a change works in the lobby.</summary>
         public bool Live { get; set; }
         /// <summary>Methods (Type|Method) whose transpilers read it, so they have to be rebuilt after a change.</summary>
