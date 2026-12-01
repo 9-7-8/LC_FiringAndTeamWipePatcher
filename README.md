@@ -43,9 +43,9 @@ It backs up each config file first.
 
 | Mod | What Firing & Team Wipe Patcher does | Tested in the game? |
 |---|---|---|
-| [Company R&D](https://thunderstore.io/c/lethal-company/p/9_7_8/CompanyRnD/) | Lets you choose what happens to research, gear effects and stored items when you're fired | Not yet |
+| [Company R&D](https://thunderstore.io/c/lethal-company/p/9_7_8/CompanyRnD/) | Lets you choose what happens to research, gear effects and stored items when you're fired | Yes, with one player: each setting was changed in the menu, and only changed its own thing after being fired |
 | [Pegasus in a Jar](https://thunderstore.io/c/lethal-company/p/9_7_8/PegasusInAJar/) | Nothing directly. With Company R&D, pegasi left at the Company follow its stored items setting | Not yet |
-| [Lategame Upgrades](https://thunderstore.io/c/lethal-company/p/malco/Lategame_Upgrades/) | Lets you choose whether to keep upgrades when you're fired. Scrap Keeper can still save scrap | Not yet |
+| [Lategame Upgrades](https://thunderstore.io/c/lethal-company/p/malco/Lategame_Upgrades/) | Lets you choose whether to keep upgrades when you're fired. Scrap Keeper can still save scrap | Yes, with one player: with the setting changed in the menu, an upgrade was lost or kept after being fired |
 | [GeneralImprovements](https://thunderstore.io/c/lethal-company/p/ShaosilGaming/GeneralImprovements/) | Turns off its saved furniture places, because these rules replace them | Not yet |
 | [ScienceBird Tweaks](https://thunderstore.io/c/lethal-company/p/ScienceBird/ScienceBird_Tweaks/) | Turns off its two settings for keeping scrap, because these rules replace them | Not yet |
 | [Self Sorting Storage](https://thunderstore.io/c/lethal-company/p/Zigzag/SelfSortingStorage/) | Turns on its memory setting, and gives each item in a stack its own roll | Not yet |
