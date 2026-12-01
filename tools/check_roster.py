@@ -182,8 +182,8 @@ for x in sorted(in_code - in_roster, key=str):
 with open(os.path.join(ROOT, 'src', 'FiringTeamWipePatcher', 'Splitting.cs'), encoding='utf8') as f:
     splitting = f.read()
 owner = re.search(r'const string Owner = "([^"]+)", Version = "([^"]+)"', splitting)
-in_code = {(x, owner[1], owner[2]) for x in re.findall(r'(?:Scrap|Gear) = "(fired\.\w+)"', splitting)} if owner else set()
-if len(in_code) != 2:
+in_code = {(x, owner[1], owner[2]) for x in re.findall(r'(?:Scrap|Gear|Furniture|Suits|Upgrades) = "(fired\.\w+)"', splitting)} if owner else set()
+if len(in_code) != 5:
     problems.append('found the wrong number of lines in Splitting.cs: the code has changed, so this check needs updating')
 in_roster = set()
 for line in lines:
@@ -191,8 +191,8 @@ for line in lines:
         if 'split' in e:
             m = mods[e['mod']]
             in_roster.add((line['id'], m.get('harmony', m['plugin']), e['split'].get('version')))
-            if {c['id'] for c in line['choices']} != {'kept', 'lost'} or choice['id'] != 'kept':
-                problems.append(f"{line['id']}: Splitting.cs only knows 'kept' and 'lost'")
+            if not {c['id'] for c in line['choices']} >= {'kept', 'lost'} or choice['id'] != 'kept' or ('only' in e['split']) == (line['id'] in ('fired.scrap', 'fired.gear')):
+                problems.append(f"{line['id']}: Splitting.cs only knows 'kept' and 'lost', and only furniture, suits and upgrades need 'only'")
             for t in set(e['split'].get('tested', [])) - {'normal game'} - {d for w, d in deciders if w == 'Fired'}:
                 problems.append(f"{line['id']}: {t} can't decide this event")
 for x in sorted(in_roster ^ in_code):

@@ -29,6 +29,7 @@ namespace FiringTeamWipePatcher
     /// --ftwp-more: Lethal Company Enhancer, ConfigurableWipe and DontLoseAllScrap, each deciding after a team death, with every other mod installed.
     /// --ftwp-one: only one mod for each event. --ftwp-two: two for team deaths, as in our main example (one saves about half, and the
     /// other saves all), and one for being fired.
+    /// --ftwp-owned: with KeepFurniture but not KeepUnlocks, furniture, suits and ship upgrades are lost separately. Also checks what's saved.
     /// --ftwp-strict (with any of these): only use what's marked as tested, as in normal play.</summary>
     internal static class SelfTest
     {
@@ -41,7 +42,7 @@ namespace FiringTeamWipePatcher
         internal static readonly bool Broken = Wanted && HasFlag("--ftwp-broken");
         internal static readonly bool Control = Wanted && HasFlag("--ftwp-control");
         static readonly bool Alone = Wanted && HasFlag("--ftwp-alone"), Connect = Wanted && HasFlag("--ftwp-connect"),
-            MenuWipe = Wanted && HasFlag("--ftwp-menu-wipe"), MenuFired = Wanted && HasFlag("--ftwp-menu-fired"), MenuSplit = Wanted && HasFlag("--ftwp-menu-split"), Guest = Wanted && HasFlag("--ftwp-guest"), Extras = Wanted && HasFlag("--ftwp-extras"), AtTerminal = Wanted && HasFlag("--ftwp-terminal"), Errors = Wanted && HasFlag("--ftwp-errors"), More = Wanted && HasFlag("--ftwp-more"), One = Wanted && HasFlag("--ftwp-one"), Two = Wanted && HasFlag("--ftwp-two"),
+            MenuWipe = Wanted && HasFlag("--ftwp-menu-wipe"), MenuFired = Wanted && HasFlag("--ftwp-menu-fired"), MenuSplit = Wanted && HasFlag("--ftwp-menu-split"), Guest = Wanted && HasFlag("--ftwp-guest"), Extras = Wanted && HasFlag("--ftwp-extras"), AtTerminal = Wanted && HasFlag("--ftwp-terminal"), Errors = Wanted && HasFlag("--ftwp-errors"), More = Wanted && HasFlag("--ftwp-more"), One = Wanted && HasFlag("--ftwp-one"), Two = Wanted && HasFlag("--ftwp-two"), OwnedOnly = Wanted && HasFlag("--ftwp-owned"),
             Transpilers = Connect || (Wanted && HasFlag("--ftwp-transpilers"));
 
         static readonly List<string> results = new List<string>(), errors = new List<string>();
@@ -157,6 +158,7 @@ namespace FiringTeamWipePatcher
             else if (More) yield return MoreRun();
             else if (One) yield return OneRun();
             else if (Two) yield return TwoRun();
+            else if (OwnedOnly) yield return OwnedRun();
             else if (Broken) yield return BrokenRun();
             else if (MenuWipe || MenuFired || MenuSplit)
             {
@@ -948,10 +950,11 @@ namespace FiringTeamWipePatcher
             int tv = Find("Television"), suit = Find("Hazard suit");
             Check("find the television and the hazard suit", () => tv >= 0 && suit >= 0 ? null : $"{tv}, {suit}");
             if (tv < 0 || suit < 0) yield break;
-            foreach (var (line, choice, mod, scrap, gear, kept) in new[]
+            foreach (var (line, choice, mod, scrap, gear, tvs) in new[]
             {
                 (null, "before anyone picks", null, 10, 10, 1), ("fired.gear", "lost", "KeepFurniture (PixL)", 10, 0, 1),
-                ("fired.furniture", "lost", "the normal game", 10, 0, 0), ("fired.gear", "kept", "the normal game", 10, 10, 0),
+                // this doesn't lose the suit too
+                ("fired.furniture", "lost", "KeepFurniture (PixL)", 10, 0, 0), ("fired.gear", "kept", "KeepFurniture (PixL)", 10, 10, 0),
             })
             {
                 string what = line == null ? choice : $"{line} = {choice}";
@@ -962,11 +965,94 @@ namespace FiringTeamWipePatcher
                 yield return GetFired(what);
                 yield return new WaitForSecondsRealtime(8f);
                 Left(what, scrap, gear);
-                foreach (int id in new[] { tv, suit })
+                foreach (var (id, kept) in new[] { (tv, tvs), (suit, 1) })
                     Check($"{what}: {Unlockables[id].unlockableName} {(kept == 1 ? "kept" : "lost")}", () => (kept == 1 ? Kept(id) : Copies(id) == 0) ? null : $"there are {Copies(id)}");
             }
             Check("nothing failed to switch", () => Deciders.Failed.Any() ? string.Join(", ", Deciders.Failed) : null);
         }
+
+        static IEnumerator OwnedRun()
+        {
+            Settings.Enabled.ConfigFile.SaveOnConfigSet = false;
+            const string KF = "KeepFurniture (PixL)";
+            int tv = Find("Television"), suit = Find("Hazard suit"), teleporter = Find("Teleporter"), table = Find("Table"), cupboard = Find("Cupboard");
+            Check("find everything it needs", () => new[] { tv, suit, teleporter, table, cupboard }.All(i => i >= 0) ? null : $"{tv}, {suit}, {teleporter}, {table}, {cupboard}");
+            Check("KeepFurniture is the only mod for being fired", () => Deciders.On(When.Fired).Count == 1 && Deciders.On(When.Fired)[0].Name == KF ? null : string.Join(", ", Deciders.On(When.Fired).Select(d => d.Name)));
+            if (failed > 0) yield break;
+            string save = GameNetworkManager.Instance.currentSaveFileName;
+            // each step changes one line, and nothing else. For the last two, the mod doesn't matter, because only the normal game is left
+            foreach (var (line, choice, mod, tvs, suits, teleporters, scrap, gear) in new (string, string, string, int, int, int, int, int)[]
+            {
+                ("fired.furniture", "lost", KF, 0, 1, 1, 10, 10),
+                ("fired.suits", "lost", KF, 0, 0, 1, 10, 10),
+                ("fired.furniture", "kept", KF, 1, 0, 1, 10, 10),
+                ("fired.upgrades", "lost", KF, 1, 0, 0, 10, 10),
+                ("fired.suits", "kept", KF, 1, 1, 0, 10, 10),
+                ("fired.gear", "lost", KF, 1, 1, 0, 10, 0),
+                ("fired.furniture", "lost", KF, 0, 1, 0, 10, 0),
+                ("fired.suits", "lost", null, 0, 0, 0, 10, 0),
+                ("fired.scrap", "lost", null, 0, 0, 0, 0, 0),
+            })
+            {
+                string what = $"{line} = {choice}";
+                Check($"{what}: it wouldn't change anything else", () => Line("line|" + line).Picks.First(p => p.Id == choice) is Pick p && p.Off == "" && p.Changes.Count == 0 ? null
+                    : "it would: " + string.Join("; ", Line("line|" + line).Picks.First(x => x.Id == choice).Changes));
+                Choose(line, choice, mod);
+                foreach (int id in new[] { tv, suit, teleporter, table }) yield return Buy(id);
+                InPlace(what + ", before", tv, teleporter, table);
+                var bought = Spot(tv);
+                // it was just bought again if it was lost last time, so it mustn't be in its old spot
+                if (!Unlockables[tv].hasBeenMoved) Check($"{what}: a Television that was lost and bought again isn't where it was moved to", () =>
+                    movedTo == Vector3.zero || Vector3.Distance(bought, movedTo) > 0.3f ? null : $"it's at {bought}");
+                yield return Stock();
+                // move the TV and wear the suit, so there's more to reset
+                var placed = Object.FindObjectsOfType<PlaceableShipObject>().First(p => p.unlockableID == tv);
+                ShipBuildModeManager.Instance.PlaceShipObject(bought + Vector3.ClampMagnitude(Vector3.ProjectOnPlane(Ship.shipInnerRoomBounds.bounds.center - bought, Vector3.up), 1f),
+                    placed.mainMesh.transform.eulerAngles, placed, false);
+                UnlockableSuit.SwitchSuitForPlayer(Ship.localPlayerController, suit, false);
+                GameNetworkManager.Instance.SaveGame(); // so there are old values in the save
+                yield return new WaitForSecondsRealtime(1f);
+                movedTo = Spot(tv);
+                var furniture = Object.FindObjectsOfType<PlaceableShipObject>().First(p => p.unlockableID == table);
+                foreach (var item in Aboard(ScrapName).Take(3).Concat(Aboard(GearName).Take(3)).ToList())
+                {
+                    item.transform.SetParent(furniture.parentObject.transform, true);
+                    item.transform.position = furniture.placeObjectCollider.bounds.center + Vector3.up * 0.5f;
+                    item.startFallingPosition = item.targetFloorPosition = item.transform.localPosition;
+                    item.fallTime = 1f;
+                    item.hasHitGround = item.reachedFloorTarget = true;
+                }
+                yield return new WaitForSecondsRealtime(1f);
+                yield return GetFired(what);
+                yield return new WaitForSecondsRealtime(4f);
+                Left(what, scrap, gear);
+                Check($"{what}: everything that's kept is inside the ship", () => Outside(Aboard(ScrapName).Concat(Aboard(GearName))));
+                InPlace(what, tv, teleporter, table);
+                foreach (var (id, wanted) in new[] { (tv, tvs), (table, tvs), (suit, suits), (teleporter, teleporters) })
+                    Check($"{what}: {Unlockables[id].unlockableName} {(wanted == 1 ? "kept" : "lost")}", () => (wanted == 1 ? Kept(id) : Copies(id) == 0 && !Unlockables[id].hasBeenUnlockedByPlayer && !Unlockables[id].inStorage) ? null
+                        : $"there are {Copies(id)}, unlocked {Unlockables[id].hasBeenUnlockedByPlayer}, in storage {Unlockables[id].inStorage}");
+                Check($"{what}: the Cupboard, which comes with the ship, is still there", () => Copies(cupboard) == 1 ? null : $"there are {Copies(cupboard)}");
+                Check($"{what}: the player is wearing the {(suits == 1 ? "hazard" : "first")} suit", () => Ship.localPlayerController.currentSuitID == (suits == 1 ? suit : 0) ? null : $"it's suit {Ship.localPlayerController.currentSuitID}");
+
+                // what would come back after a reload
+                GameNetworkManager.Instance.SaveGame();
+                yield return new WaitForSecondsRealtime(1f);
+                Check($"{what}: the save has the same things", () =>
+                {
+                    var saved = ES3.KeyExists("UnlockedShipObjects", save) ? ES3.Load<int[]>("UnlockedShipObjects", save) : new int[0];
+                    foreach (var (id, wanted) in new[] { (tv, tvs), (table, tvs), (suit, suits), (teleporter, teleporters) })
+                        if (saved.Contains(id) != (wanted == 1)) return $"{Unlockables[id].unlockableName} {(saved.Contains(id) ? "would come back" : "would be gone")}";
+                    return ES3.KeyExists("ShipUnlockMoved_Television", save) == (tvs == 1) ? null : tvs == 1 ? "the Television's spot is gone" : "the Television's old spot is still saved";
+                });
+            }
+            Settings.Separately.Value = "";
+            Settings.Fired.Value = "";
+            Check("with nothing chosen separately, none of those patches are on", () => Deciders.PatchesOn(Deciders.Furniture).Any(p => p.patch.owner.StartsWith(Plugin.Guid)) ? "some are" : null);
+            Check("no warnings, and nothing failed to switch", () => Support.Warnings.Any() ? string.Join("; ", Support.Warnings) : Deciders.Failed.Any() ? "something did" : null);
+        }
+
+        /// <summary>Where the owned test last moved the TV.</summary>
+        static Vector3 movedTo;
 
         /// <summary>One mod saves all the scrap, and another saves about half. You pick by what happens, not by which mod does it.</summary>
         static IEnumerator TwoRun()

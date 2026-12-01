@@ -23,7 +23,7 @@ namespace FiringTeamWipePatcher
         {
             if (Messages == null) return;
             FromHost<Dictionary<When, string>>(MChoices, c => { Deciders.FromHost = c; Deciders.Apply(); });
-            FromHost<bool[]>(MMove, m => Splitting.FromHost = m.Length == 2 ? m : null);
+            FromHost<bool[]>(MMove, m => Splitting.FromHost = m.Length == Splitting.Parts ? m : null);
             FromHost<List<Sent>>(MSettings, GuestSettings.Receive);
             FromGuest<List<Refused>>(MRefused, (sender, refused) => GuestSettings.Report(NameOf(sender), refused));
             FromHost<List<Shown>>(MOptions, o => Options.FromHost = o);
@@ -68,7 +68,7 @@ namespace FiringTeamWipePatcher
         {
             if (Safety.Off != null) return;
             Write(MChoices, Choices, player);
-            Write(MMove, Splitting.ToMove ?? new bool[0], player); // null would be ignored
+            Write(MMove, Splitting.ForGuests ?? new bool[0], player); // null would be ignored
             Write(MSettings, GuestSettings.ToSend(), player);
             Write(MOptions, Options.ForMenu(), player);
         }

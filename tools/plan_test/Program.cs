@@ -214,14 +214,32 @@ static class Program
         var two3 = Apart("KeepFurniture");
         Check("apart: KeepFurniture by itself can lose both, one at a time", two3.Use("fired.scrap", "lost") + two3.Use("fired.gear", "lost") + Where(two3),
             "KeepFurniture fired.gear=lost,fired.scrap=lost");
-        Check("apart: or keep only scrap, with the normal game deciding the rest", string.Join(" | ", two3.Use("fired.scrap", "kept"), two3.Use("fired.furniture", "lost"), Where(two3)),
-            " |  | normal fired.scrap=kept");
+        Check("apart: or keep scrap and lose furniture, without losing suits or ship upgrades too", string.Join(" | ", two3.Use("fired.scrap", "kept"), two3.Use("fired.furniture", "lost"), Where(two3)),
+            " |  | KeepFurniture fired.furniture=lost,fired.gear=lost");
         Check("apart: without KeepFurniture, there's no way to keep scrap", Apart("KeepUnlocks").Show("fired.scrap", "kept"), "none");
         var notYet = Apart("KeepFurniture", "KeepUnlocks");
-        notYet.CanSplit = (e, m) => m == "KeepFurniture";
+        notYet.CanSplit = (e, m) => m == "KeepFurniture" && e.Split.Only == null; // so losing furniture needs KeepUnlocks
         notYet.Use("fired.gear", "lost");
         Check("apart: it isn't used with a mod it hasn't been tested with", string.Join("; ", notYet.Find("fired.furniture", "lost")?.Changes ?? new List<string> { "none" }),
             "Scrap on the ship: All of it is lost, like the normal game");
+
+        // without KeepUnlocks, each thing KeepFurniture keeps can be lost separately. The second part lists what else would change
+        var kf = Apart("KeepFurniture");
+        kf.NormalReady = false; // so KeepFurniture has to be the one deciding
+        foreach (var (line, choice, want) in new[]
+        {
+            ("fired.furniture", "lost", "fired.furniture=lost"), ("fired.suits", "lost", "fired.furniture=lost,fired.suits=lost"),
+            ("fired.furniture", "kept", "fired.suits=lost"), ("fired.upgrades", "lost", "fired.suits=lost,fired.upgrades=lost"),
+            ("fired.gear", "lost", "fired.gear=lost,fired.suits=lost,fired.upgrades=lost"), ("fired.suits", "kept", "fired.gear=lost,fired.upgrades=lost"),
+            ("fired.upgrades", "kept", "fired.gear=lost"), ("fired.gear", "kept", ""),
+        })
+        {
+            var changes = kf.Find(line, choice)?.Changes ?? new List<string> { "no plan" };
+            Check($"KeepFurniture only: {line} = {choice} changes nothing else", kf.Use(line, choice) + Where(kf) + string.Join("; ", changes), "KeepFurniture " + want);
+        }
+        var other = Apart("KeepUnlocks", "KeepFurniture");
+        other.Use("fired.suits", "lost");
+        Check("furniture, suits and upgrades are never separate while another mod decides", (other.Deciding == "KeepFurniture" || !other.Split.Keys.Any(k => k != "fired.scrap" && k != "fired.gear")).ToString(), "True");
 
         // the same choices, in the same order, as the fired menu test in SelfTest.cs: furniture, suits, upgrades, scrap, gear
         var run = Apart("KeepFurniture", "PersistentPurchasesRewritten", "KeepUnlocks");

@@ -108,6 +108,7 @@ need the mod that does it.**
 | Mod | The problem | What you can choose | Tested in the game? |
 |---|---|---|---|
 | [KeepFurniture](https://thunderstore.io/c/lethal-company/p/PixL/KeepFurniture/) by PixL 1.0.0 | When you're fired, it keeps furniture, suits, ship upgrades, scrap and gear all together | Scrap and gear, each kept or lost separately. Another mod, such as KeepUnlocks or PersistentPurchasesRewritten, or the normal game can decide the rest. Kept items on furniture that's removed are moved to the floor first | Yes, with one player: 12 combinations, with items on a table that was removed. Moving items in other players' games needs a second player to test |
+| KeepFurniture by PixL 1.0.0, while it decides | Without a mod like KeepUnlocks, losing furniture also loses suits and ship upgrades | Furniture, suits and ship upgrades, each kept or lost separately. Furniture that comes with the ship always stays | Not yet, so it can't be picked |
 
 ### Settings it shares with guests
 This is also in the new version. Most of these mods only use the host's settings, or already send them to guests. For the ones

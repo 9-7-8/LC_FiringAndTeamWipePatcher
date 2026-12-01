@@ -80,6 +80,8 @@ namespace FiringTeamWipePatcher
     internal class RosterSplit
     {
         public string Version { get; set; }
+        /// <summary>If it's set, only while this mod decides the rest.</summary>
+        public string Only { get; set; }
         public List<string> Tested { get; set; } = new List<string>();
     }
 
@@ -260,7 +262,7 @@ namespace FiringTeamWipePatcher
         bool Separate(State s, RosterLine line, RosterChoice choice)
         {
             var entry = SplitEntry(line);
-            if (entry == null || !ready(entry) || !canSplit(entry, s.Mod) || !(choice.NormalGame || choice.By.Contains(entry))) return false;
+            if (entry == null || !ready(entry) || (entry.Split.Only != null && entry.Split.Only != s.Mod) || !canSplit(entry, s.Mod) || !(choice.NormalGame || choice.By.Contains(entry))) return false;
             s.Split[line.Id] = choice.Id;
             return true;
         }
