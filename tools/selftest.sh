@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs the game test: starts Lethal Company through Steam with a test profile, waits for the mod to write its results and
 # quit, then prints them. Make the profile with make_test_profile.py first.
-# Usage: sh tools/selftest.sh alone|control|each|noinsurance|connect|menu-wipe|menu-fired|menu-split|guest|extras|terminal [strict] [defaults]
+# Usage: sh tools/selftest.sh alone|control|each|noinsurance|connect|menu-wipe|menu-fired|menu-split|guest|extras|terminal|errors|broken [strict] [defaults]
 #   alone: only this mod and what it needs. It has to match the normal game
 #   control: every mod, with our patches off. It shows what they do by themselves
 #   each: every mod, with each one put in charge in turn
@@ -11,12 +11,14 @@
 #   guest: what a guest does with the host's settings, without a second player
 #   extras: Company R&D's and Lategame Upgrades' settings for being fired
 #   terminal: the real ship terminal, who can make changes, and the PIN
+#   errors: a mod we don't know, and an error in our own code (build tools/bad_mod first)
+#   broken: our own startup fails partway through
 #   noinsurance: without Scrap Insurance, with only LCNoPropsLost and Safe Solo Scrap put in charge
 #   strict: only use what's marked as tested in the roster, as in normal play
 #   defaults: don't start with the settings in test_configs
 # It never runs while the game is open, or with less than 5.5 GB of memory free. The whole save folder is copied first
 # (save_guard.py). Once the game has closed, the player's own files are put back if they changed.
-case "$1" in alone|control|each|noinsurance|connect|menu-wipe|menu-fired|menu-split|guest|extras|terminal) ;; *) echo "Use alone, control, each, noinsurance, connect, menu-wipe, menu-fired, menu-split, guest, extras or terminal."; exit 2;; esac
+case "$1" in alone|control|each|noinsurance|connect|menu-wipe|menu-fired|menu-split|guest|extras|terminal|errors|broken) ;; *) echo "Use alone, control, each, noinsurance, connect, menu-wipe, menu-fired, menu-split, guest, extras, terminal, errors or broken."; exit 2;; esac
 DEFAULTS=0; STRICT=0
 for o in "$2" "$3"; do case "$o" in "") ;; strict) STRICT=1;; defaults) DEFAULTS=1;; *) echo "The only options are strict and defaults."; exit 2;; esac; done
 PROFILE="FTWP-All"; [ "$1" = "alone" ] && PROFILE="FTWP-Alone"; [ "$1" = "noinsurance" ] && PROFILE="FTWP-NoInsurance"
@@ -41,6 +43,11 @@ python -I "$REPO/tools/save_guard.py" selftest > "$OUT/save-guard-selftest.txt" 
 python -I "$REPO/tools/save_guard.py" before "$(cygpath -w "$OUT/saves-before")" || { echo "Couldn't copy the saves: not starting."; exit 4; }
 cp "$DLL" "$BASE/BepInEx/plugins/FiringTeamWipePatcher/" && cmp -s "$DLL" "$BASE/BepInEx/plugins/FiringTeamWipePatcher/FiringTeamWipePatcher.dll" || exit 2
 rm -f "$RESULTS" "$BASE/BepInEx/LogOutput.log"
+rm -rf "$BASE/BepInEx/plugins/FTWPBadMod"
+if [ "$1" = "errors" ]; then
+  BAD="$REPO/tools/bad_mod/bin/Release/netstandard2.1/FTWPBadMod.dll"
+  [ -f "$BAD" ] && mkdir "$BASE/BepInEx/plugins/FTWPBadMod" && cp "$BAD" "$BASE/BepInEx/plugins/FTWPBadMod/" || { echo "Build tools/bad_mod first."; exit 2; }
+fi
 # every run starts with default settings, as if the profile were new. Only ever in a test profile
 case "$PROFILE" in FTWP-*) ;; *) echo "$PROFILE isn't a test profile."; exit 2;; esac
 rm -rf "$BASE/BepInEx/config" && mkdir "$BASE/BepInEx/config" || exit 2
@@ -48,7 +55,7 @@ rm -rf "$BASE/BepInEx/config" && mkdir "$BASE/BepInEx/config" || exit 2
 [ "$DEFAULTS" = "1" ] || [ "$PROFILE" = "FTWP-Alone" ] || cp "$REPO"/tools/test_configs/*.cfg "$BASE/BepInEx/config/" || exit 2
 
 FLAGS="--ftwp-selftest"; [ "$1" = "control" ] && FLAGS="$FLAGS --ftwp-control"; [ "$1" = "alone" ] && FLAGS="$FLAGS --ftwp-alone"; [ "$1" = "noinsurance" ] && FLAGS="$FLAGS --ftwp-transpilers"; [ "$1" = "connect" ] && FLAGS="$FLAGS --ftwp-connect"
-case "$1" in menu-*|guest|extras|terminal) FLAGS="$FLAGS --ftwp-$1";; esac
+case "$1" in menu-*|guest|extras|terminal|errors|broken) FLAGS="$FLAGS --ftwp-$1";; esac
 [ "$STRICT" = "1" ] && FLAGS="$FLAGS --ftwp-strict"
 echo "Starting Lethal Company ($PROFILE, $1)..."
 # from outside this folder: Steam can stay open, and Windows can't rename the folder it was started from

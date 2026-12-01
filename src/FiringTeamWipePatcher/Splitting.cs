@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Unity.Netcode;
 using UnityEngine;
@@ -91,6 +92,8 @@ namespace FiringTeamWipePatcher
 
         static bool Keeps(string line) => Chosen(When.Fired).TryGetValue(line, out string choice) ? choice == Kept : KeepFurnitureIsOn;
 
+        // the self-test makes this fail on purpose, so it can't be built into BeforeDespawn
+        [MethodImpl(MethodImplOptions.NoInlining)]
         static bool Keeps(GrabbableObject item) => item.itemProperties != null && Keeps(item.itemProperties.isScrap ? Scrap : Gear);
 
         // ---------------- the reset. Only the host removes items ----------------
@@ -114,15 +117,16 @@ namespace FiringTeamWipePatcher
 
         static void Done() => resetting = false;
 
-        /// <summary>While the ship is being reset, stops a kept item from being removed. True lets the game remove it.</summary>
+        /// <summary>While the ship is being reset, stops a kept item from being removed. True lets the game remove it. If there's an
+        /// error, it's kept, because losing something that should have been kept is worse. Anything that isn't an item is always removed.</summary>
         static bool BeforeDespawn(NetworkObject __instance)
         {
-            if (!resetting) return true;
-            try { return !__instance.TryGetComponent(out GrabbableObject item) || item.deactivated || !Keeps(item); }
+            if (!resetting || !__instance.TryGetComponent(out GrabbableObject item)) return true;
+            try { return item.deactivated || !Keeps(item); }
             catch (Exception e)
             {
-                Safety.Failed("keeping an item", e);
-                return true;
+                Safety.Failed("deciding whether to keep an item", e);
+                return false;
             }
         }
 

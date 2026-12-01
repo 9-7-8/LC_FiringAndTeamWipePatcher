@@ -24,6 +24,8 @@ namespace FiringTeamWipePatcher
     /// --ftwp-guest: what a guest does with the host's settings, without a second player. It can't test the messages between players.
     /// --ftwp-extras: Company R&D's and Lategame Upgrades' settings for being fired, changed through the menu and checked by what's left.
     /// --ftwp-terminal: types the command at the real terminal and uses the menu there. Also who can make changes, and the PIN.
+    /// --ftwp-errors: a mod we don't know (tools/bad_mod), and an error in our own code while the crew is fired.
+    /// --ftwp-broken: our own startup fails partway through. Everything has to work as it does without us.
     /// --ftwp-strict (with any of these): only use what's marked as tested, as in normal play.</summary>
     internal static class SelfTest
     {
@@ -33,9 +35,10 @@ namespace FiringTeamWipePatcher
         internal static readonly bool Wanted = HasFlag("--ftwp-selftest");
         /// <summary>Use choices and mods that haven't been marked as tested yet.</summary>
         internal static readonly bool Untested = Wanted && !HasFlag("--ftwp-strict");
+        internal static readonly bool Broken = Wanted && HasFlag("--ftwp-broken");
         internal static readonly bool Control = Wanted && HasFlag("--ftwp-control");
         static readonly bool Alone = Wanted && HasFlag("--ftwp-alone"), Connect = Wanted && HasFlag("--ftwp-connect"),
-            MenuWipe = Wanted && HasFlag("--ftwp-menu-wipe"), MenuFired = Wanted && HasFlag("--ftwp-menu-fired"), MenuSplit = Wanted && HasFlag("--ftwp-menu-split"), Guest = Wanted && HasFlag("--ftwp-guest"), Extras = Wanted && HasFlag("--ftwp-extras"), AtTerminal = Wanted && HasFlag("--ftwp-terminal"),
+            MenuWipe = Wanted && HasFlag("--ftwp-menu-wipe"), MenuFired = Wanted && HasFlag("--ftwp-menu-fired"), MenuSplit = Wanted && HasFlag("--ftwp-menu-split"), Guest = Wanted && HasFlag("--ftwp-guest"), Extras = Wanted && HasFlag("--ftwp-extras"), AtTerminal = Wanted && HasFlag("--ftwp-terminal"), Errors = Wanted && HasFlag("--ftwp-errors"),
             Transpilers = Connect || (Wanted && HasFlag("--ftwp-transpilers"));
 
         static readonly List<string> results = new List<string>(), errors = new List<string>();
@@ -140,13 +143,15 @@ namespace FiringTeamWipePatcher
                 : !Settings.IsHost ? "not the host" : GameNetworkManager.Instance.currentSaveFileName != SaveName ? GameNetworkManager.Instance.currentSaveFileName : null);
             if (failed > 0) yield break;
             yield return new WaitForSecondsRealtime(12f);
-            Check("this mod could be set up", () => Safety.Off);
+            Check(Broken ? "this mod couldn't be set up, on purpose" : "this mod could be set up", () => !Broken ? Safety.Off : Safety.Off == null ? "it could" : null);
 
             if (Alone) yield return AloneRun();
             else if (Control) yield return ControlRun();
             else if (Guest) yield return GuestRun();
             else if (Extras) yield return ExtrasRun();
             else if (AtTerminal) yield return TerminalRun();
+            else if (Errors) yield return ErrorsRun();
+            else if (Broken) yield return BrokenRun();
             else if (MenuWipe || MenuFired || MenuSplit)
             {
                 Settings.Enabled.ConfigFile.SaveOnConfigSet = false; // what's picked isn't kept for the next run
@@ -239,7 +244,7 @@ namespace FiringTeamWipePatcher
             Ship.ManuallyEjectPlayersServerRpc();
             yield return new WaitForSecondsRealtime(3f);
             Check(what + ": being fired has started", () => Ship.firingPlayersCutsceneRunning ? null : "it hasn't");
-            if (!Control && !Alone)
+            if (!Control && !Alone && !Broken)
                 Check(what + ": nothing can be changed now", () => Ask("line|fired.suits", "anything") == "You can't change these right now." ? null : "it can");
             yield return Until(() => !Ship.firingPlayersCutsceneRunning && Ship.inShipPhase, 120f);
             yield return new WaitForSecondsRealtime(12f);
@@ -890,6 +895,74 @@ namespace FiringTeamWipePatcher
                 if (key != null) SetOther(Rnd, key, usual);
             }
             Check("no warnings", () => Support.Warnings.Any() ? string.Join("; ", Support.Warnings) : null);
+        }
+
+        // ---------------- when things go wrong ----------------
+
+        const string BadMod = "ftwp.test.badmod";
+
+        static int BadModCalls => (int)Get(TypeIn(BadMod, "BadMod"), "Calls");
+
+        static bool BadModIsOn => Deciders.PatchesOn(Deciders.EndOfRound).Any(p => p.patch.owner == BadMod);
+
+        static void Throw() => throw new InvalidOperationException("the self-test caused this error on purpose");
+
+        static IEnumerator ErrorsRun()
+        {
+            Settings.Enabled.ConfigFile.SaveOnConfigSet = false;
+            const string Unknown = "Not supported: Pretend Bad Mod.";
+            Check("a mod we don't know: the host is warned about it by name", () => Support.Warnings.Any(w => w.StartsWith(Unknown)) ? null : string.Join("; ", Support.Warnings) + " (none)");
+            Check("a mod we don't know: it's the only warning", () => Support.Warnings.Count() == 1 ? null : string.Join("; ", Support.Warnings));
+            Check("a mod we don't know: the menu says results might be wrong", () => Line("line|wipe.scrap").Note.Contains("Not supported, so this might not be right: Pretend Bad Mod.") ? null : Line("line|wipe.scrap").Note);
+            Check("a mod we don't know: its patch is left alone, and the supported mods are still switched", () =>
+                !BadModIsOn ? "its patch is off" : Deciders.On(When.EveryoneDied).Count == 1 ? null : $"{Deciders.On(When.EveryoneDied).Count} are on");
+            Choose("wipe.scrap", "none");
+            int calls = BadModCalls;
+            yield return Stock(5);
+            yield return EveryoneDies("with a mod we don't know");
+            Left("with a mod we don't know", 0, 10);
+            Check("a mod we don't know: its own patch still ran, and is still on", () => BadModCalls > calls && BadModIsOn ? null : $"{BadModCalls - calls} times, on: {BadModIsOn}");
+
+            // an error in our own code, for every item, while the ship is being reset
+            Choose("fired.gear", "lost", "KeepFurniture (PixL)");
+            var faults = new Harmony(Plugin.Guid + ".selftest.fault");
+            var keeps = AccessTools.Method(typeof(Splitting), "Keeps", new[] { typeof(GrabbableObject) });
+            faults.Patch(keeps, prefix: new HarmonyMethod(typeof(SelfTest), nameof(Throw)));
+            yield return Stock();
+            yield return GetFired("with an error in our own code");
+            faults.Unpatch(keeps, AccessTools.Method(typeof(SelfTest), nameof(Throw)));
+            Check("an error in our own code: no items are lost, even ones that should have been", () => Counts() == "10 scrap, 10 gear" ? null : Counts());
+            Check("an error in our own code: the host is warned", () => Support.Warnings.Any(w => w.StartsWith("Something went wrong in this mod")) ? null : string.Join("; ", Support.Warnings));
+            yield return Stock();
+            yield return GetFired("after the error is gone");
+            Left("after the error is gone, the choices work again", 10, 0);
+            Check("nothing failed to switch", () => Deciders.Failed.Any() ? string.Join(", ", Deciders.Failed) : null);
+        }
+
+        static IEnumerator BrokenRun()
+        {
+            Check("broken: none of our patches are left", () =>
+            {
+                var left = Harmony.GetAllPatchedMethods().Where(m => Harmony.GetPatchInfo(m) is Patches i && i.Prefixes.Concat(i.Postfixes).Concat(i.Transpilers).Concat(i.Finalizers)
+                    .Any(p => p.owner == Plugin.Guid)).Select(m => m.DeclaringType?.Name + "." + m.Name).ToList();
+                return left.Count == 0 ? null : string.Join(", ", left);
+            });
+            Check("broken: no other mod is switched off", () => Deciders.SwitchedOff.Any() ? "some are" : Deciders.All.Where(Deciders.Installed).FirstOrDefault(d => !PatchesOn(d))?.Name);
+            Check("broken: no settings were changed", () => Directory.Exists(BackupsFolder) ? "there's a backup folder" : null);
+            Check("broken: the host is told that it's off", () => Support.Warnings.SequenceEqual(new[] { Safety.Off }) ? null : string.Join("; ", Support.Warnings));
+            Check("broken: the menu says it's off, and has nothing to pick", () =>
+            {
+                var menu = new Menu();
+                menu.Initialization();
+                return menu.Text.Contains("It's OFF") && menu.Names.SequenceEqual(new[] { "Leave" }) ? null : menu.Text;
+            });
+            Check("broken: nothing can be changed", () => Ask("line|wipe.scrap", "none") == Safety.Off ? null : Ask("line|wipe.scrap", "none"));
+            yield return Stock(5);
+            yield return EveryoneDies("broken, everyone dies");
+            Left("broken: the same as the mods without our patches (run 31)", 10, 10);
+            yield return Stock();
+            yield return GetFired("broken, fired");
+            Left("broken, fired: the same as the mods without our patches (run 31)", 10, 10);
         }
 
         // ---------------- the real terminal, and who can make changes ----------------

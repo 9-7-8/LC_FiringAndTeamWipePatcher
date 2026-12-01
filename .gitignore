@@ -16,3 +16,5 @@ tools/order_test/bin/
 tools/order_test/obj/
 tools/plan_test/bin/
 tools/plan_test/obj/
+tools/bad_mod/bin/
+tools/bad_mod/obj/
