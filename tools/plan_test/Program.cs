@@ -223,6 +223,27 @@ static class Program
         Check("apart: it isn't used with a mod it hasn't been tested with", string.Join("; ", notYet.Find("fired.furniture", "lost")?.Changes ?? new List<string> { "none" }),
             "Scrap on the ship: All of it is lost, like the normal game");
 
+        // the same choices, in the same order, as the fired menu test in SelfTest.cs: furniture, suits, upgrades, scrap, gear
+        var run = Apart("KeepFurniture", "PersistentPurchasesRewritten", "KeepUnlocks");
+        foreach (var (line, choice, want) in new[]
+        {
+            ("fired.scrap", "lost", "KeepFurniture: kept kept kept lost kept"),
+            ("fired.gear", "lost", "KeepFurniture: kept kept kept lost lost"),
+            ("fired.furniture", "lost", "KeepUnlocks: lost kept kept lost lost"),
+            ("fired.upgrades", "lost", "KeepUnlocks: lost kept lost lost lost"),
+            ("fired.suits", "lost", "KeepUnlocks: lost lost lost lost lost"),
+            ("fired.furniture", "listed", "PersistentPurchasesRewritten: listed lost lost lost lost"),
+            ("fired.suits", "listed", "PersistentPurchasesRewritten: listed listed lost lost lost"),
+            ("fired.furniture", "kept", "KeepUnlocks: kept lost lost lost lost"),
+            ("fired.scrap", "kept", "KeepUnlocks: kept lost lost kept lost"),
+        })
+        {
+            string problem = run.Use(line, choice);
+            var p = run.Plan;
+            string Id(string id) => p.Now[p.Lines.First(l => l.Id == id)].Choice?.Id;
+            Check($"the fired test's order: {line} = {choice}", problem + $"{run.Deciding}: {Id("fired.furniture")} {Id("fired.suits")} {Id("fired.upgrades")} {Id("fired.scrap")} {Id("fired.gear")}", want);
+        }
+
         // what isn't ready or known
         var none = new Game("fired", "KeepFurniture", "KeepUnlocks") { Ready = s => s == "tested", NormalReady = false, Roster = Tested((choice, e) => false) };
         Check("nothing can be picked until it's tested", string.Join("", none.Plan.Lines.SelectMany(l => l.Choices.Select(c => none.Show(l.Id, c.Id))).Distinct()),

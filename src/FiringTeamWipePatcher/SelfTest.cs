@@ -639,23 +639,30 @@ namespace FiringTeamWipePatcher
             Check("find the television, hazard suit and teleporter", () => tv >= 0 && suit >= 0 && teleporter >= 0 ? null : $"{tv}, {suit}, {teleporter}");
             if (tv < 0 || suit < 0 || teleporter < 0) yield break;
             // each step changes one thing, then checks them all: the line, the choice, then what's left
-            var steps = new (string line, string choice, int tvs, int suits, int teleporters, int items)[]
+            // tools/plan_test goes through the same choices in the same order
+            var steps = new (string line, string choice, int tvs, int suits, int teleporters, int scrap, int gear)[]
             {
-                (null, "what's used before anyone picks", 1, 1, 1, 10),
-                ("fired.scrap", "lost", 1, 1, 1, 0),
-                ("fired.furniture", "lost", 0, 1, 1, 0),
-                ("fired.upgrades", "lost", 0, 1, 0, 0),
-                ("fired.suits", "lost", 0, 0, 0, 0),
-                ("fired.furniture", "listed", 1, 0, 0, 0),
-                ("fired.suits", "listed", 1, 1, 0, 0),
-                ("fired.scrap", "kept", 1, 1, 1, 10),
-                (null, "the normal game", 0, 0, 0, 0),
+                (null, "what's used before anyone picks", 1, 1, 1, 10, 10),
+                ("fired.scrap", "lost", 1, 1, 1, 0, 10),
+                ("fired.gear", "lost", 1, 1, 1, 0, 0),
+                ("fired.furniture", "lost", 0, 1, 1, 0, 0),
+                ("fired.upgrades", "lost", 0, 1, 0, 0, 0),
+                ("fired.suits", "lost", 0, 0, 0, 0, 0),
+                ("fired.furniture", "listed", 1, 0, 0, 0, 0),
+                ("fired.suits", "listed", 1, 1, 0, 0, 0),
+                ("fired.furniture", "kept", 1, 0, 0, 0, 0), // KeepUnlocks, with its suits still set to be lost. The menu says so first
+                ("fired.scrap", "kept", 1, 0, 0, 10, 0),
+                (null, "the normal game", 0, 0, 0, 0, 0),
             };
-            foreach (var (line, choice, tvs, suits, teleporters, items) in steps)
+            foreach (var (line, choice, tvs, suits, teleporters, scrap, gear) in steps)
             {
                 string what = line == null ? choice : $"{line} = {choice}";
                 if (line != null) Choose(line, choice);
-                else if (choice == "the normal game") yield return NormalGame(When.Fired);
+                else if (choice == "the normal game")
+                {
+                    Settings.Separately.Value = ""; // otherwise, scrap and gear still use their own choices
+                    yield return NormalGame(When.Fired);
+                }
                 foreach (int id in new[] { tv, suit, teleporter }) yield return Buy(id);
                 yield return Stock();
                 // PersistentPurchasesRewritten puts back furniture that has been moved. The first time, the TV hasn't been
@@ -676,13 +683,15 @@ namespace FiringTeamWipePatcher
                 }
                 yield return GetFired(what);
                 yield return new WaitForSecondsRealtime(8f); // these can buy things back, then store them, a few seconds later
-                Left(what, items, items);
+                Left(what, scrap, gear);
                 InPlace(what, tv, teleporter);
                 if (moved) Check($"{what}: the Television is back where it was moved to", () =>
                     Copies(tv) == 1 && Vector3.Distance(Spot(tv), spot) < 0.5f ? null : $"it's at {(Copies(tv) == 1 ? Spot(tv).ToString() : "nowhere")}, not {spot}");
                 foreach (var (id, wanted) in new[] { (tv, tvs), (suit, suits), (teleporter, teleporters) })
                     Check($"{what}: {Unlockables[id].unlockableName} {(wanted == 1 ? "kept" : "lost")}", () => (wanted == 1 ? Kept(id) : Copies(id) == 0 && !Unlockables[id].inStorage) ? null
                         : $"there are {Copies(id)}, unlocked {Unlockables[id].hasBeenUnlockedByPlayer}, in storage {Unlockables[id].inStorage}");
+                if (line == "fired.furniture" && choice == "kept")
+                    Check($"{what}: the menu says it goes in storage", () => Line("line|fired.furniture").Value == "Kept, and put in storage" ? null : Line("line|fired.furniture").Value);
                 if (Line("line|fired.furniture").Value == "Kept, and put in storage")
                     Check($"{what}: the Television is in storage, as the menu says", () => Unlockables[tv].inStorage && Copies(tv) == 0 ? null : "it isn't");
                 if (line == null) continue;
