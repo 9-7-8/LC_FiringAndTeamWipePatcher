@@ -256,7 +256,7 @@
         {
           "id": "kept", "text": "Kept",
           "by": [
-            { "mod": "KeepFurniture", "status": "tested", "split": { "version": "1.0.0.0", "only": "KeepFurniture", "tested": [] }, "also": { "fired.suits": "kept", "fired.upgrades": "kept", "fired.scrap": "kept", "fired.gear": "kept" }, "why": "It skips the whole reset, so it also keeps the other lines listed. Connecting code has to split them up. Ship upgrades weren't in the test." },
+            { "mod": "KeepFurniture", "status": "tested", "split": { "version": "1.0.0.0", "only": "KeepFurniture", "tested": ["KeepFurniture"] }, "also": { "fired.suits": "kept", "fired.upgrades": "kept", "fired.scrap": "kept", "fired.gear": "kept" }, "why": "It skips the whole reset, so it also keeps the other lines listed. Connecting code has to split them up. Ship upgrades weren't in the test." },
             { "mod": "KeepUnlocks", "status": "tested", "set": { "Cosmetic|KeepFurniture": "true" },
               "and": [ { "at": "Miscellaneous|AutoStore", "is": "true", "text": ", and put in storage" }, { "at": "Miscellaneous|AutoStore", "is": "false", "text": ", but not where you put it" } ],
               "why": "It buys everything again, so it doesn't remember where it was." },
@@ -287,7 +287,7 @@
           "id": "kept", "text": "Kept",
           "by": [
             { "mod": "KeepUnlocks", "status": "tested", "set": { "Cosmetic|KeepSuits": "true" } },
-            { "mod": "KeepFurniture", "status": "tested", "split": { "version": "1.0.0.0", "only": "KeepFurniture", "tested": [] }, "also": { "fired.furniture": "kept", "fired.upgrades": "kept", "fired.scrap": "kept", "fired.gear": "kept" } }
+            { "mod": "KeepFurniture", "status": "tested", "split": { "version": "1.0.0.0", "only": "KeepFurniture", "tested": ["KeepFurniture"] }, "also": { "fired.furniture": "kept", "fired.upgrades": "kept", "fired.scrap": "kept", "fired.gear": "kept" } }
           ]
         },
         {
@@ -310,7 +310,7 @@
           "id": "kept", "text": "Kept",
           "by": [
             { "mod": "KeepUnlocks", "status": "tested", "set": { "Gameplay|KeepUpgrades": "true" } },
-            { "mod": "KeepFurniture", "status": "tested", "split": { "version": "1.0.0.0", "only": "KeepFurniture", "tested": [] }, "also": { "fired.furniture": "kept", "fired.suits": "kept", "fired.scrap": "kept", "fired.gear": "kept" } }
+            { "mod": "KeepFurniture", "status": "tested", "split": { "version": "1.0.0.0", "only": "KeepFurniture", "tested": ["KeepFurniture"] }, "also": { "fired.furniture": "kept", "fired.suits": "kept", "fired.scrap": "kept", "fired.gear": "kept" } }
           ]
         },
         { "id": "lost", "text": "Lost, like the normal game", "normal_game": true, "by": [ { "mod": "KeepUnlocks", "status": "tested", "set": { "Gameplay|KeepUpgrades": "false" } } ] }

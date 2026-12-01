@@ -1045,6 +1045,28 @@ namespace FiringTeamWipePatcher
                     return ES3.KeyExists("ShipUnlockMoved_Television", save) == (tvs == 1) ? null : tvs == 1 ? "the Television's spot is gone" : "the Television's old spot is still saved";
                 });
             }
+            // everything was just lost. With only a TV left to lose, the saved list ends up empty. The game never saves an empty
+            // list, and KeepFurniture stops the old one from being deleted, so without our code the TV would come back after a reload
+            Settings.Fired.Value = "PixL.KeepFurniture";
+            Settings.Separately.Value = "fired.furniture=lost";
+            const string last = "the only thing left is lost";
+            Check($"{last}: KeepFurniture decides, and only furniture is lost", () => Deciders.On(When.Fired).Count == 1 && Splitting.IsOn && Splitting.Write(Splitting.Chosen(When.Fired)) == "fired.furniture=lost"
+                ? null : $"{Deciders.On(When.Fired).Count} on, {Splitting.IsOn}, {Splitting.Write(Splitting.Chosen(When.Fired))}");
+            yield return Buy(tv);
+            GameNetworkManager.Instance.SaveGame();
+            yield return new WaitForSecondsRealtime(1f);
+            Check($"{last}: set up: the save's list only has the Television", () =>
+            {
+                var saved = ES3.KeyExists("UnlockedShipObjects", save) ? ES3.Load<int[]>("UnlockedShipObjects", save) : new int[0];
+                return saved.Length == 1 && saved[0] == tv ? null : "it has " + string.Join(", ", saved.Select(i => Unlockables[i].unlockableName));
+            });
+            yield return GetFired(last);
+            yield return new WaitForSecondsRealtime(4f);
+            GameNetworkManager.Instance.SaveGame();
+            yield return new WaitForSecondsRealtime(1f);
+            Check($"{last}: the Television is gone, and wouldn't come back after a reload", () => Copies(tv) > 0 || Unlockables[tv].hasBeenUnlockedByPlayer ? "it's still here"
+                : ES3.KeyExists("UnlockedShipObjects", save) && ES3.Load<int[]>("UnlockedShipObjects", save).Contains(tv) ? "it would come back" : null);
+
             Settings.Separately.Value = "";
             Settings.Fired.Value = "";
             Check("with nothing chosen separately, none of those patches are on", () => Deciders.PatchesOn(Deciders.Furniture).Any(p => p.patch.owner.StartsWith(Plugin.Guid)) ? "some are" : null);
