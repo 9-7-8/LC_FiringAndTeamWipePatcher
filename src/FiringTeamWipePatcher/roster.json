@@ -5,7 +5,7 @@
     "Run tools/check_roster.py after every change. It checks every ID and setting name against the mods' own config files or code.",
     "kind: 'choice' = pick one result, and mods that give the same result share a choice. 'extras' = each mod's setting works by itself.",
     "status: 'seen' = we saw this result in a game test. 'read' = we've read the code for it, but not seen it. 'tested' = someone could pick it at the terminal in a game test, and the right things were left. Only tested ones can be picked. 'failed' = it didn't work in at least one game test. 'blocked' = it can't be used, and 'why' says why.",
-    "off = 'tested' means its patches have been switched off and put back in a game test (runs 6 to 12). Only those mods are ever switched off, and any other mod that can decide an event blocks its choices. normal_game (below) = whether switching off every supported mod for that event is tested.",
+    "off = 'tested' means its patches have been switched off and put back in a game test (runs 6 to 12, and run 40). Only those mods are ever switched off, and any other mod that can decide an event blocks its choices. normal_game (below) = whether switching off every supported mod for that event is tested.",
     "fix = with that other mod installed, this one only works with our fix for these exact plugin versions (Connections.cs). With any other version, don't offer it. Without 'with', it always needs the fix.",
     "split = our code lets this line be chosen by itself, for this exact plugin version (Splitting.cs). tested = which mods have passed a game test deciding the rest, or 'normal game'.",
     "guests (for a mod, or one of its settings) = 'host' if only the host's game uses it, 'synced' if its mod sends it to guests, or 'send' if we have to. From reading the code. If it's missing, the menu says it might not change for guests. again = its mod's code (class|method) to run again after a change. needs = a game method (Type|Method) its mod has to have a patch on. Without that patch, the setting does nothing, so it isn't shown or sent.",
@@ -19,9 +19,9 @@
     "NoDeathDespawn": { "plugin": "com.github.raspberryprogramming.NoDeathDespawn", "page": "RaspberryProgramming/NoDeathDespawn", "off": "tested" },
     "KeepScrap": { "plugin": "KeepScrap", "harmony": "KeepScrap", "page": "Dammsugare/KeepScrap", "off": "tested" },
     "LCNoPropsLost": { "plugin": "LCNoPropsLost", "page": "guy7cc/LCNoPropsLost", "off": "tested" },
-    "DontLoseAllScrap": { "plugin": "Jacobmpp.DontLoseAllScrap", "page": "Jacobmpp/DontLoseAllScrap" },
-    "ConfigurableWipe": { "plugin": "Exund.ConfigurableWipe", "page": "Exund/ConfigurableWipe", "guests": "host" },
-    "Enhancer": { "plugin": "mom.llama.enhancer", "page": "Mom_Llama/Lethal_Company_Enhancer", "guests": "synced" },
+    "DontLoseAllScrap": { "plugin": "Jacobmpp.DontLoseAllScrap", "page": "Jacobmpp/DontLoseAllScrap", "off": "tested" },
+    "ConfigurableWipe": { "plugin": "Exund.ConfigurableWipe", "page": "Exund/ConfigurableWipe", "off": "tested", "guests": "host" },
+    "Enhancer": { "plugin": "mom.llama.enhancer", "page": "Mom_Llama/Lethal_Company_Enhancer", "off": "tested", "guests": "synced" },
     "ScrapLossBalancer": { "plugin": "ascendtv.lethal.ScrapLossBalancer", "page": "ascendtv/ScrapLossBalancer", "off": "tested", "guests": "host" },
     "SaveOurLoot": { "plugin": "MrHydralisk.SaveOurLoot", "harmony": "LethalCompany.MrHydralisk.SaveOurLoot", "page": "MrHydralisk/SaveOurLoot", "off": "tested", "guests": "host" },
     "SafeSoloScrap": { "plugin": "butterystancakes.lethalcompany.safesoloscrap", "page": "ButteryStancakes/SafeSoloScrap", "off": "tested", "guests": "host" },
@@ -56,9 +56,9 @@
             { "mod": "NoDeathDespawn", "status": "tested" },
             { "mod": "KeepScrap", "status": "tested" },
             { "mod": "LCNoPropsLost", "status": "tested", "fix": { "with": "ScrapInsurance", "version": "1.0.0", "other": "1.0.2" }, "why": "With Scrap Insurance, it saves nothing unless its patch runs first (runs 6 to 9)." },
-            { "mod": "DontLoseAllScrap", "status": "read" },
+            { "mod": "DontLoseAllScrap", "status": "tested" },
             { "mod": "ConfigurableWipe", "status": "blocked", "why": "It calls PlayerControllerB.DropAllHeldItemsAndSync, which is gone from the game. The end of every round stops there, so the game gets stuck (run 38).", "set": { "General|KeepScrap": "true" } },
-            { "mod": "Enhancer", "status": "read", "set": { "mom.llama.enhancer|eScrapProtection": "SAVE_ALL" } },
+            { "mod": "Enhancer", "status": "tested", "set": { "mom.llama.enhancer|eScrapProtection": "SAVE_ALL" } },
             { "mod": "SaveOurLoot", "status": "tested", "set": { "LootSaving|SaveEachChance": "1", "LootSaving|ValueSaveEnabled": "false" }, "and": [ { "at": "HoardingBugInfestation|HoardingBugInfestationEnabled", "not": "false", "text": ". Its Bug Mafia can also steal items" } ],
               "why": "Seen in run 6 with SaveAllChance at 0. It doesn't need to be 0, and changing it would also change what happens to gear." }
           ]
@@ -83,7 +83,7 @@
         },
         {
           "id": "half", "text": "Each piece has about a 50% chance of being saved",
-          "by": [ { "mod": "Enhancer", "status": "read", "set": { "mom.llama.enhancer|eScrapProtection": "SAVE_COINFLIP" } } ]
+          "by": [ { "mod": "Enhancer", "status": "tested", "set": { "mom.llama.enhancer|eScrapProtection": "SAVE_COINFLIP" } } ]
         },
         {
           "id": "valuesaved", "text": "The cheapest pieces are saved, worth less than {value} of the total",
@@ -125,7 +125,7 @@
               "and": [ { "at": "HoardingBugInfestation|HoardingBugInfestationEnabled", "not": "false", "text": ". Its Bug Mafia can also steal items" } ],
               "why": "Seen in run 6. ScrapLossMax has to be at its default, or it can limit what's lost." },
             { "mod": "ScrapLossBalancer", "status": "read", "set": { "General|Enabled": "false" } },
-            { "mod": "Enhancer", "status": "read", "set": { "mom.llama.enhancer|eScrapProtection": "SAVE_NONE" } },
+            { "mod": "Enhancer", "status": "tested", "set": { "mom.llama.enhancer|eScrapProtection": "SAVE_NONE" } },
             { "mod": "ConfigurableWipe", "status": "blocked", "why": "It calls PlayerControllerB.DropAllHeldItemsAndSync, which is gone from the game. The end of every round stops there, so the game gets stuck (run 38).", "set": { "General|KeepScrap": "false", "General|ScrapKeepChance": "0" } }
           ],
           "normal_game": true

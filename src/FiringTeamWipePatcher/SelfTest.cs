@@ -27,6 +27,8 @@ namespace FiringTeamWipePatcher
     /// --ftwp-errors: a mod we don't know (tools/bad_mod), and an error in our own code while the crew is fired.
     /// --ftwp-broken: our own startup fails partway through. Everything has to work as it does without us.
     /// --ftwp-more: Lethal Company Enhancer, ConfigurableWipe and DontLoseAllScrap, each deciding after a team death, with every other mod installed.
+    /// --ftwp-one: only one mod for each event. --ftwp-two: two for team deaths, as in our main example (one saves about half, and the
+    /// other saves all), and one for being fired.
     /// --ftwp-strict (with any of these): only use what's marked as tested, as in normal play.</summary>
     internal static class SelfTest
     {
@@ -39,7 +41,7 @@ namespace FiringTeamWipePatcher
         internal static readonly bool Broken = Wanted && HasFlag("--ftwp-broken");
         internal static readonly bool Control = Wanted && HasFlag("--ftwp-control");
         static readonly bool Alone = Wanted && HasFlag("--ftwp-alone"), Connect = Wanted && HasFlag("--ftwp-connect"),
-            MenuWipe = Wanted && HasFlag("--ftwp-menu-wipe"), MenuFired = Wanted && HasFlag("--ftwp-menu-fired"), MenuSplit = Wanted && HasFlag("--ftwp-menu-split"), Guest = Wanted && HasFlag("--ftwp-guest"), Extras = Wanted && HasFlag("--ftwp-extras"), AtTerminal = Wanted && HasFlag("--ftwp-terminal"), Errors = Wanted && HasFlag("--ftwp-errors"), More = Wanted && HasFlag("--ftwp-more"),
+            MenuWipe = Wanted && HasFlag("--ftwp-menu-wipe"), MenuFired = Wanted && HasFlag("--ftwp-menu-fired"), MenuSplit = Wanted && HasFlag("--ftwp-menu-split"), Guest = Wanted && HasFlag("--ftwp-guest"), Extras = Wanted && HasFlag("--ftwp-extras"), AtTerminal = Wanted && HasFlag("--ftwp-terminal"), Errors = Wanted && HasFlag("--ftwp-errors"), More = Wanted && HasFlag("--ftwp-more"), One = Wanted && HasFlag("--ftwp-one"), Two = Wanted && HasFlag("--ftwp-two"),
             Transpilers = Connect || (Wanted && HasFlag("--ftwp-transpilers"));
 
         static readonly List<string> results = new List<string>(), errors = new List<string>();
@@ -153,6 +155,8 @@ namespace FiringTeamWipePatcher
             else if (AtTerminal) yield return TerminalRun();
             else if (Errors) yield return ErrorsRun();
             else if (More) yield return MoreRun();
+            else if (One) yield return OneRun();
+            else if (Two) yield return TwoRun();
             else if (Broken) yield return BrokenRun();
             else if (MenuWipe || MenuFired || MenuSplit)
             {
@@ -907,6 +911,98 @@ namespace FiringTeamWipePatcher
                 if (key != null) SetOther(Rnd, key, usual);
             }
             Check("no warnings", () => Support.Warnings.Any() ? string.Join("; ", Support.Warnings) : null);
+        }
+
+        // ---------------- only a few mods ----------------
+
+        static string LinesShown() => string.Join(", ", Options.ForMenu().Where(o => o.Id.StartsWith("line|")).Select(o => o.Id.Substring(5)));
+
+        static string Offered(string line) => string.Join(", ", Line("line|" + line)?.Picks.Select(p => p.Id + (p.Off == "" ? "" : " (off)")) ?? new[] { "no line" });
+
+        static void Is(string what, string got, string want) => Check(what, () => got == want ? null : $"\"{got}\", not \"{want}\"");
+
+        /// <summary>One mod for each event: it doesn't change anything by itself, but its line is there, and it can be switched off.</summary>
+        static IEnumerator OneRun()
+        {
+            Settings.Enabled.ConfigFile.SaveOnConfigSet = false;
+            foreach (When when in Enum.GetValues(typeof(When)))
+                Check($"{when}: one mod is on, and nothing is being switched", () => Deciders.On(when).Count == 1 && Deciders.SwitchedTo(when) == null ? null : $"{Deciders.On(when).Count} on, switched to {Deciders.SwitchedTo(when)?.Name}");
+            Check("nothing is switched off, no settings have changed, and there are no warnings", () => Deciders.SwitchedOff.Any() ? "some are off" : Directory.Exists(BackupsFolder) ? "there's a backup folder"
+                : Support.Warnings.Any() ? string.Join("; ", Support.Warnings) : null);
+            Is("only the lines these two mods affect are shown", LinesShown(), "wipe.scrap, fired.furniture, fired.suits, fired.upgrades, fired.scrap, fired.gear");
+            Is("scrap after a team death: what can be picked", Offered("wipe.scrap"), "all, none");
+            Is("scrap when fired: what can be picked", Offered("fired.scrap"), "kept, lost");
+            ReadMenu();
+
+            yield return Stock(5);
+            yield return EveryoneDies("before anyone picks");
+            Left("before anyone picks, NoDeathDespawn saves it all", 10, 10);
+            foreach (var (choice, mod, scrap) in new[] { ("none", "the normal game", 0), ("all", "NoDeathDespawn", 10) })
+            {
+                Choose("wipe.scrap", choice, mod);
+                yield return Stock(5);
+                yield return EveryoneDies("scrap = " + choice);
+                Left("scrap = " + choice, scrap, 10);
+            }
+
+            int tv = Find("Television"), suit = Find("Hazard suit");
+            Check("find the television and the hazard suit", () => tv >= 0 && suit >= 0 ? null : $"{tv}, {suit}");
+            if (tv < 0 || suit < 0) yield break;
+            foreach (var (line, choice, mod, scrap, gear, kept) in new[]
+            {
+                (null, "before anyone picks", null, 10, 10, 1), ("fired.gear", "lost", "KeepFurniture (PixL)", 10, 0, 1),
+                ("fired.furniture", "lost", "the normal game", 10, 0, 0), ("fired.gear", "kept", "the normal game", 10, 10, 0),
+            })
+            {
+                string what = line == null ? choice : $"{line} = {choice}";
+                if (line != null) Choose(line, choice, mod);
+                yield return Buy(tv);
+                yield return Buy(suit);
+                yield return Stock();
+                yield return GetFired(what);
+                yield return new WaitForSecondsRealtime(8f);
+                Left(what, scrap, gear);
+                foreach (int id in new[] { tv, suit })
+                    Check($"{what}: {Unlockables[id].unlockableName} {(kept == 1 ? "kept" : "lost")}", () => (kept == 1 ? Kept(id) : Copies(id) == 0) ? null : $"there are {Copies(id)}");
+            }
+            Check("nothing failed to switch", () => Deciders.Failed.Any() ? string.Join(", ", Deciders.Failed) : null);
+        }
+
+        /// <summary>One mod saves all the scrap, and another saves about half. You pick by what happens, not by which mod does it.</summary>
+        static IEnumerator TwoRun()
+        {
+            Settings.Enabled.ConfigFile.SaveOnConfigSet = false;
+            Check("no warnings", () => Support.Warnings.Any() ? string.Join("; ", Support.Warnings) : null);
+            Check("team deaths: only one of the two is on", () => Deciders.On(When.EveryoneDied).Count == 1 && Deciders.For(When.EveryoneDied).Count == 2 ? null
+                : $"{Deciders.On(When.EveryoneDied).Count} of {Deciders.For(When.EveryoneDied).Count}");
+            Is("only the lines these mods affect are shown", LinesShown(), "wipe.scrap, fired.furniture, fired.suits, fired.upgrades, fired.placement");
+            Is("scrap after a team death: what can be picked", Offered("wipe.scrap"), "all, half, none");
+            Check("the choices say what happens, without naming a mod", () =>
+            {
+                var texts = Line("line|wipe.scrap").Picks.Select(p => p.Text).ToList();
+                return texts.SequenceEqual(new[] { "All of it is saved", "Each piece has about a 50% chance of being saved", "All of it is lost, like the normal game" }) ? null : string.Join(" | ", texts);
+            });
+            ReadMenu();
+            foreach (var (choice, mod) in new[] { (null, null), ("half", "Lethal Company Enhancer"), ("all", null), ("none", null), ("half", null) })
+            {
+                string what = choice == null ? "before anyone picks" : "scrap = " + choice;
+                if (choice != null) Choose("wipe.scrap", choice, mod);
+                yield return Stock(5);
+                yield return EveryoneDies(what);
+                if (choice == "half") Check($"{what}: the same number are left as its random numbers save", () => Flips().Contains(Aboard(ScrapName).Count) && Aboard(GearName).Count == 10 ? null : $"{Counts()}, not {string.Join(" or ", Flips())}");
+                else Left(what, choice == "none" ? 0 : 10, 10);
+            }
+
+            int suit = Find("Hazard suit");
+            foreach (bool keep in new[] { true, false })
+            {
+                Choose("fired.suits", keep ? "kept" : "lost");
+                yield return Buy(suit);
+                yield return GetFired("suits " + (keep ? "kept" : "lost"));
+                yield return new WaitForSecondsRealtime(8f);
+                Check($"suits are {(keep ? "kept" : "lost")}", () => (keep ? Kept(suit) : Copies(suit) == 0) ? null : $"there are {Copies(suit)}");
+            }
+            Check("nothing failed to switch", () => Deciders.Failed.Any() ? string.Join(", ", Deciders.Failed) : null);
         }
 
         // ---------------- three more team death mods ----------------

@@ -60,6 +60,8 @@ mod is left alone.
 | [NoDeathDespawn](https://thunderstore.io/c/lethal-company/p/RaspberryProgramming/NoDeathDespawn/) | Keeps scrap after a team death | Yes |
 | [KeepScrap](https://thunderstore.io/c/lethal-company/p/Dammsugare/KeepScrap/) by Dammsugare | Keeps scrap after a team death | Yes |
 | [ScrapLossBalancer](https://thunderstore.io/c/lethal-company/p/ascendtv/ScrapLossBalancer/) | Loses some of the scrap after a team death, based on its value | Yes |
+| [DontLoseAllScrap](https://thunderstore.io/c/lethal-company/p/Jacobmpp/DontLoseAllScrap/) (deprecated) | Keeps scrap after a team death | Yes, in the new version |
+| [Lethal Company Enhancer](https://thunderstore.io/c/lethal-company/p/Mom_Llama/Lethal_Company_Enhancer/) (deprecated) | Can keep all, about half or none of the scrap after a team death | Yes, in the new version: all three |
 | [PreventLoosingScrap](https://thunderstore.io/c/lethal-company/p/neahyu_friends/PreventLoosingScrap/) | Changes how much scrap is lost after a team death | Yes |
 | [LCNoPropsLost](https://thunderstore.io/c/lethal-company/p/guy7cc/LCNoPropsLost/) | Keeps scrap after a team death | Yes |
 | [SafeSoloScrap](https://thunderstore.io/c/lethal-company/p/ButteryStancakes/SafeSoloScrap/) | Keeps some scrap after a team death (solo by default) | Partly: its own patch didn't work with these mods |
@@ -124,7 +126,8 @@ says it might not change for guests.
 ### Mods that don't work with this version of the game
 [ConfigurableWipe](https://thunderstore.io/c/lethal-company/p/Exund/ConfigurableWipe/) 0.1.0 uses game code that's gone. In our test, the round **never finished after everyone died.** Other rounds can get stuck
 too, because its patch runs at the end of every round. The new version looks for patches that use missing code. It's meant to switch off ConfigurableWipe's patch and tell the host, and to warn the host about mods
-it doesn't know. **This hasn't been tested yet,** so we suggest removing ConfigurableWipe.
+it doesn't know. **In a game test, it found ConfigurableWipe's problem before the first round, kept its patch off and warned the host.** Rounds then finished normally. The warning for mods it
+doesn't know hasn't been tested yet. If our mod is turned off, ConfigurableWipe's patch is back on, so we suggest removing it.
 
 ### Not supported yet
 - [CupboardWipeProtection](https://thunderstore.io/c/lethal-company/p/TheWilczur/CupboardWipeProtection/): its code has been
