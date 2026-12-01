@@ -18,3 +18,5 @@ tools/plan_test/bin/
 tools/plan_test/obj/
 tools/bad_mod/bin/
 tools/bad_mod/obj/
+tools/health_test/bin/
+tools/health_test/obj/
