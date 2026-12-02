@@ -39,5 +39,9 @@
     <Reference Include="Unity.TextMeshPro"><HintPath>$(GameManaged)/Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.UI"><HintPath>$(GameManaged)/UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
+  <!-- the game test (SelfTest.cs, tools/selftest.sh) is test code: only in Debug builds, never in a release -->
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="SelfTest.cs" />
+  </ItemGroup>
   <!-- this never copies itself into a profile -->
 </Project>

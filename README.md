@@ -170,14 +170,15 @@ Before a supported mod can decide, this mod checks whether its patches use game 
 For mods it doesn't support, the host only gets a warning (that part isn't tested). It only checks each patch's own code.
 
 ## Testing
-Every test was an **automated game test** on Lethal Company **v81** with BepInEx 5.4.23.5, on one Windows PC, with **one player**.
-**Multiplayer hasn't been tested.** Nobody has played with it by hand. There were 65 game runs on 2026-11-30, while 0.1.0 was being made,
+These are **our own automated checks**, not proof that it works in play: the mod's test mode drives the game by itself. They all ran
+on Lethal Company **v81** with BepInEx 5.4.23.5, on one Windows PC, with **one player**. **Nobody has played with it by hand yet, and
+multiplayer hasn't been tested.** There were 65 game runs on 2026-11-30, while 0.1.0 was being made,
 and one more on 2026-12-01 for 0.1.1. The per-mod tables above say what each run proved for each mod.
 
 ### How a test run works
 1. `sh tools/selftest.sh <test>` copies the whole save folder first (`tools/save_guard.py`), then starts the game through Steam in one of
    its own `FTWP-` test profiles. It refuses to start if the game is already open.
-2. The mod's test mode (`--ftwp-selftest`) hosts a LAN lobby on its own test save. It puts 10 scrap and 10 gear in the ship, and
+2. The mod's test mode (`--ftwp-selftest`, only in Debug builds, which `selftest.sh` builds and uses) hosts a LAN lobby on its own test save. It puts 10 scrap and 10 gear in the ship, and
    for some tests a Television, a Table, a Teleporter and a Hazard suit.
 3. It picks each choice with the same code the terminal menu uses. `strict` only allows choices marked as tested, as in normal play.
 4. **Team wipe:** it lands on Experimentation (no weather), kills the only player, and waits until the player is alive in orbit.
@@ -190,7 +191,7 @@ and one more on 2026-12-01 for 0.1.1. The per-mod tables above say what each run
 Checks that don't open the game also passed before release: the planner (78 of 78), patch order (79 of 79), the roster and README
 checks, and `tools/health_test`, which looks for missing game code in mods' DLLs.
 
-### Runs
+### Checks
 The last run of each test before release, with the earlier failures that were fixed. "Release build" means the exact DLL in the 0.1.0 zip.
 
 | Test | Profile (mods installed) | What's checked | Last result | Earlier failures |
@@ -223,6 +224,8 @@ FTWP-All also has the [other mods in the tests](#other-mods-in-the-tests) below.
 - Landing on moons other than Experimentation, other mod versions, and a full modpack: it's in two large packs, but hasn't been run in them.
 - Everything marked "Installed only", "Code and scan", "Code only" or "not tested" in the tables above.
 - Furniture and suits from other mods.
+
+Every single run, with its time, version and result, is in [TESTING.md](TESTING.md).
 
 ## Other mods in the tests
 **Installed only:** we didn't test what these do. Not every test had all of them, and most are only there because other mods need
@@ -259,90 +262,15 @@ and leave us a comment with the link, so we can watch it.
 
 ## Building
 You need the game, plus a mod profile with Interactive Terminal API. Change the folders in the `.csproj` to match yours, then run
-`dotnet build -c Release src/FiringTeamWipePatcher`.
+`dotnet build -c Release src/FiringTeamWipePatcher`. Release builds contain no test code: the game test (`SelfTest.cs`) is only in
+Debug builds.
 
 - **`roster.json`** (next to the code) is the list of everything that can happen and which mods affect it. Run
   `tools/check_roster.py` and `tools/plan_test` after changing it, and `tools/check_readme.py` after changing it or this README.
 - **`tools/health_test`** looks for missing game code in mods, without running them. Use it before running any new mod.
-- **`tools/selftest.sh`** runs the game tests. It only uses its own `FTWP-` test profiles, backs up all your saves first, and puts them
+- **`tools/selftest.sh`** builds the Debug version and runs the game tests with it. It only uses its own `FTWP-` test profiles, backs up all your saves first, and puts them
   back once the game closes.
 
 ## Licence
 GPL-3.0. The source code is [on GitHub](https://github.com/9-7-8/LC_FiringAndTeamWipePatcher). It contains nothing from the game or other
 mods, and it isn't connected to the game's developer or the makers of the mods listed here. Most of it was made with Claude, an AI by Anthropic.
-
-<details>
-<summary>Every test run (66)</summary>
-
-FTWP-All is described in [Testing](#testing): 37 other mods at release. It had Company R&D 0.5.2 until 20:25 on 2026-11-30, then 0.5.3. Times are local.
-
-| Date | Mod version | Game | Players | Other mods installed | What was done | Result |
-|---|---|---|---|---|---|---|
-| 2026-11-30 11:32 | earlier design | v81 | 1 | Old test profile (33 plugins) | Every mod, with our patches off: what they do by themselves | All passed (10) |
-| 2026-11-30 11:36 | earlier design | v81 | 1 | Old test profile (33 plugins) | Earlier design (since removed): its own rules on | All passed (48): not a clean pass: two patches failed to switch off and the checks missed it |
-| 2026-11-30 11:46 | earlier design | v81 | 1 | Old test profile (33 plugins) | Earlier design (since removed): its own rules on | All passed (66) |
-| 2026-11-30 12:14 | 0.1.0 (before release) | v81 | 1 | FTWP-Alone: Interactive Terminal API, InputUtils | Only this mod: team wipe and being fired, as in the normal game | All passed (18) |
-| 2026-11-30 12:20 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every mod, with our patches off: what they do by themselves | All passed (12) |
-| 2026-11-30 12:24 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every mod, each one put in charge in turn | 2 failed, 104 passed: LCNoPropsLost and SafeSoloScrap saved nothing with Scrap Insurance |
-| 2026-11-30 12:43 | 0.1.0 (before release) | v81 | 1 | FTWP-NoInsurance: FTWP-All without Scrap Insurance | LCNoPropsLost and SafeSoloScrap in charge, without Scrap Insurance | All passed (31) |
-| 2026-11-30 12:47 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every mod, each one put in charge in turn | 3 failed, 104 passed: Scrap Insurance problem confirmed; one leftover test folder |
-| 2026-11-30 13:05 | 0.1.0 (before release) | v81 | 1 | FTWP-All | LCNoPropsLost and SafeSoloScrap in charge, before and after insurance is bought | All passed (50) |
-| 2026-11-30 13:43 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every team wipe choice, picked as at the terminal | 2 failed, 64 passed: LethalWashing kept gear Save Our Loot should lose |
-| 2026-11-30 13:59 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every team wipe choice, picked as at the terminal | 1 failed, 74 passed: a mistake in the test's reading of random rolls |
-| 2026-11-30 14:15 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every team wipe choice, picked as at the terminal | All passed (75) |
-| 2026-11-30 14:32 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every fired choice, picked as at the terminal | All passed (122) |
-| 2026-11-30 14:44 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every team wipe choice, picked as at the terminal | All passed (87) |
-| 2026-11-30 15:03 | 0.1.0 (before release) | v81 | 1 | FTWP-Alone: Interactive Terminal API, InputUtils | Only this mod: team wipe and being fired, as in the normal game | All passed (18) |
-| 2026-11-30 15:06 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every team wipe choice, picked as at the terminal (strict) | All passed (87) |
-| 2026-11-30 15:24 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every fired choice, picked as at the terminal (strict) | All passed (123) |
-| 2026-11-30 15:39 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Scrap and gear chosen separately when fired | 3 failed, 212 passed: PersistentPurchasesRewritten put unmoved furniture outside the ship |
-| 2026-11-30 15:54 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Scrap and gear chosen separately when fired | All passed (281) |
-| 2026-11-30 16:09 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Scrap and gear chosen separately when fired (strict) | All passed (281) |
-| 2026-11-30 16:24 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every fired choice, picked as at the terminal (strict) | 8 failed, 125 passed: the test's expectations were out of date |
-| 2026-11-30 16:35 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every fired choice, picked as at the terminal (strict) | All passed (163) |
-| 2026-11-30 16:48 | 0.1.0 (before release) | v81 | 1 | FTWP-Alone: Interactive Terminal API, InputUtils | Only this mod: team wipe and being fired, as in the normal game | All passed (18) |
-| 2026-11-30 16:56 | 0.1.0 (before release) | v81 | 1 | FTWP-All | A made-up guest using the host's settings | 6 failed, 30 passed: ScienceBird Tweaks didn't finish loading |
-| 2026-11-30 17:02 | 0.1.0 (before release) | v81 | 1 | FTWP-All | A made-up guest using the host's settings | All passed (37) |
-| 2026-11-30 17:06 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every team wipe choice, picked as at the terminal (strict) | All passed (88) |
-| 2026-11-30 17:24 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every fired choice, picked as at the terminal (strict) | All passed (164) |
-| 2026-11-30 17:36 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Scrap and gear chosen separately when fired (strict) | All passed (282) |
-| 2026-11-30 17:51 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every mod, each one put in charge in turn | All passed (97) |
-| 2026-11-30 18:06 | 0.1.0 (before release) | v81 | 1 | FTWP-All | LCNoPropsLost and SafeSoloScrap in charge, before and after insurance is bought | All passed (48) |
-| 2026-11-30 18:12 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every mod, with our patches off: what they do by themselves | All passed (12) |
-| 2026-11-30 18:16 | 0.1.0 (before release) | v81 | 1 | FTWP-NoInsurance: FTWP-All without Scrap Insurance | LCNoPropsLost and SafeSoloScrap in charge, without Scrap Insurance | All passed (29) |
-| 2026-11-30 18:20 | 0.1.0 (before release) | v81 | 1 | FTWP-Alone: Interactive Terminal API, InputUtils | Only this mod: team wipe and being fired, as in the normal game | All passed (18) |
-| 2026-11-30 18:25 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Company R&D's and Lategame Upgrades' fired settings | All passed (64) |
-| 2026-11-30 18:33 | 0.1.0 (before release) | v81 | 1 | FTWP-All | The real ship terminal, who can make changes, and the PIN | All passed (47) |
-| 2026-11-30 18:36 | 0.1.0 (before release) | v81 | 1 | FTWP-All plus a small pretend mod | A mod we don't know, and an error in our own code | All passed (27) |
-| 2026-11-30 18:40 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Our own startup failing partway | All passed (18) |
-| 2026-11-30 18:45 | 0.1.0 (before release) | v81 | 1 | FTWP-More: FTWP-All plus Enhancer, ConfigurableWipe, DontLoseAllScrap | Lethal Company Enhancer, ConfigurableWipe and DontLoseAllScrap | Stopped: ConfigurableWipe froze the round |
-| 2026-11-30 18:58 | 0.1.0 (before release) | v81 | 1 | FTWP-More: FTWP-All plus Enhancer, ConfigurableWipe, DontLoseAllScrap | Lethal Company Enhancer, ConfigurableWipe and DontLoseAllScrap | 2 failed, 8 passed: the new check didn't find ConfigurableWipe's missing code |
-| 2026-11-30 19:01 | 0.1.0 (before release) | v81 | 1 | FTWP-More: FTWP-All plus Enhancer, ConfigurableWipe, DontLoseAllScrap | Lethal Company Enhancer, ConfigurableWipe and DontLoseAllScrap | All passed (41) |
-| 2026-11-30 19:10 | 0.1.0 (before release) | v81 | 1 | FTWP-One: NoDeathDespawn, KeepFurniture (and what they need) | NoDeathDespawn and KeepFurniture only | All passed (69) |
-| 2026-11-30 19:19 | 0.1.0 (before release) | v81 | 1 | FTWP-Two: NoDeathDespawn, Enhancer, KeepUnlocks (and what they need) | NoDeathDespawn, Lethal Company Enhancer and KeepUnlocks only | All passed (52): the profile was missing a library CSync needs |
-| 2026-11-30 19:29 | 0.1.0 (before release) | v81 | 1 | FTWP-Two: NoDeathDespawn, Enhancer, KeepUnlocks (and what they need) | NoDeathDespawn, Lethal Company Enhancer and KeepUnlocks only | All passed (52) |
-| 2026-11-30 19:42 | 0.1.0 (before release) | v81 | 1 | FTWP-One: NoDeathDespawn, KeepFurniture (and what they need) | Furniture, suits and ship upgrades lost separately, and the save | All passed (221) |
-| 2026-11-30 19:54 | 0.1.0 (before release) | v81 | 1 | FTWP-One: NoDeathDespawn, KeepFurniture (and what they need) | Furniture, suits and ship upgrades lost separately, and the save (strict) | 1 failed, 227 passed: the test's setup |
-| 2026-11-30 20:06 | 0.1.0 (before release) | v81 | 1 | FTWP-One: NoDeathDespawn, KeepFurniture (and what they need) | Furniture, suits and ship upgrades lost separately, and the save (strict) | All passed (229) |
-| 2026-11-30 20:21 | 0.1.0 (before release) | v81 | 1 | FTWP-Alone: Interactive Terminal API, InputUtils | Only this mod: team wipe and being fired, as in the normal game | All passed (18) |
-| 2026-11-30 20:25 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every team wipe choice, picked as at the terminal (strict) | All passed (88) |
-| 2026-11-30 20:43 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Every fired choice, picked as at the terminal (strict) | All passed (164) |
-| 2026-11-30 20:55 | 0.1.0 (before release) | v81 | 1 | FTWP-All | Scrap and gear chosen separately when fired (strict) | 1 failed, 281 passed: a wrong expectation in the test |
-| 2026-11-30 21:11 | 0.1.0 (release build) | v81 | 1 | FTWP-All | Scrap and gear chosen separately when fired (strict) | All passed (308) |
-| 2026-11-30 21:26 | 0.1.0 (release build) | v81 | 1 | FTWP-More: FTWP-All plus Enhancer, ConfigurableWipe, DontLoseAllScrap | Lethal Company Enhancer, ConfigurableWipe and DontLoseAllScrap (strict) | All passed (41) |
-| 2026-11-30 21:33 | 0.1.0 (release build) | v81 | 1 | FTWP-One: NoDeathDespawn, KeepFurniture (and what they need) | NoDeathDespawn and KeepFurniture only (strict) | All passed (69) |
-| 2026-11-30 21:42 | 0.1.0 (release build) | v81 | 1 | FTWP-All | Company R&D's and Lategame Upgrades' fired settings (strict) | All passed (64) |
-| 2026-11-30 21:48 | 0.1.0 (release build) | v81 | 1 | FTWP-All | A made-up guest using the host's settings (strict) | All passed (37) |
-| 2026-11-30 21:51 | 0.1.0 (release build) | v81 | 1 | FTWP-All plus a small pretend mod | A mod we don't know, and an error in our own code (strict) | All passed (27) |
-| 2026-11-30 21:55 | 0.1.0 (release build) | v81 | 1 | FTWP-All | Our own startup failing partway (strict) | All passed (18) |
-| 2026-11-30 21:59 | 0.1.0 (release build) | v81 | 1 | FTWP-All | LCNoPropsLost and SafeSoloScrap in charge, before and after insurance is bought (strict) | All passed (48) |
-| 2026-11-30 22:05 | 0.1.0 (release build) | v81 | 1 | FTWP-NoInsurance: FTWP-All without Scrap Insurance | LCNoPropsLost and SafeSoloScrap in charge, without Scrap Insurance (strict) | All passed (29) |
-| 2026-11-30 22:09 | 0.1.0 (release build) | v81 | 1 | FTWP-All | The real ship terminal, who can make changes, and the PIN (strict) | All passed (47) |
-| 2026-11-30 22:11 | 0.1.0 (release build) | v81 | 1 | FTWP-Two: NoDeathDespawn, Enhancer, KeepUnlocks (and what they need) | NoDeathDespawn, Lethal Company Enhancer and KeepUnlocks only (strict) | All passed (52) |
-| 2026-11-30 22:21 | 0.1.0 (release build) | v81 | 1 | FTWP-All | Every mod, each one put in charge in turn (strict) | 3 failed, 94 passed: the test can't be run strict: PreventLoosingScrap's choice isn't marked as tested |
-| 2026-11-30 22:36 | 0.1.0 (release build) | v81 | 1 | FTWP-All | Every mod, each one put in charge in turn | All passed (97) |
-| 2026-11-30 22:51 | 0.1.0 (release build) | v81 | 1 | FTWP-All | Every mod, with our patches off: what they do by themselves | All passed (12) |
-| 2026-11-30 22:55 | 0.1.0 (release build) | v81 | 1 | FTWP-Alone: Interactive Terminal API, InputUtils | Only this mod: team wipe and being fired, as in the normal game (strict) | All passed (18) |
-| 2026-12-01 23:08 | 0.1.1 | v81 | 1 | FTWP-Alone: Interactive Terminal API, InputUtils | Only this mod: team wipe and being fired, as in the normal game | All passed (18) |
-
-</details>

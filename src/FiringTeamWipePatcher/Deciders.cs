@@ -93,8 +93,15 @@ namespace FiringTeamWipePatcher
         /// <summary>At least one of its patches is there, or we've switched it off.</summary>
         internal static bool Installed(Decider d) => d.Methods.Any(m => Has(d, m));
 
+        /// <summary>A game test (Debug builds only) can also use choices and mods that haven't passed yet. Release builds have no test code.</summary>
+#if DEBUG
+        internal static bool TestingUntested => SelfTest.Untested;
+#else
+        internal const bool TestingUntested = false;
+#endif
+
         /// <summary>Only tested choices can be used. A game test can also use ones that haven't passed yet.</summary>
-        internal static bool Ready(string status) => status == "tested" || (SelfTest.Untested && (status == "seen" || status == "read"));
+        internal static bool Ready(string status) => status == "tested" || (TestingUntested && (status == "seen" || status == "read"));
 
         /// <summary>"wipe" or "fired", as the roster says it.</summary>
         internal static string InRoster(When when) => when == When.Fired ? "fired" : "wipe";
@@ -102,7 +109,7 @@ namespace FiringTeamWipePatcher
         /// <summary>It's installed, it has every patch we expect, none of them have failed to switch, and switching it off has
         /// been tested. Only supported mods are ever switched off.</summary>
         internal static bool Supported(Decider d) => d.Methods.All(m => Has(d, m)) && !failed.Any(f => f.owner == d.Owner) && OtherMods.Roster != null
-            && (OtherMods.Roster.Mods[d.Mod].Off == "tested" || SelfTest.Untested);
+            && (OtherMods.Roster.Mods[d.Mod].Off == "tested" || TestingUntested);
 
         /// <summary>What's missing from the game that one of its patches needs, or null. When that patch runs, the game's code stops.</summary>
         internal static string Broken(Decider d) => d.Methods.SelectMany(m => PatchesOn(m)).Select(p => p.patch).Concat(removed.Select(r => r.Patch))

@@ -29,14 +29,16 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 BASE="$(cygpath -u "$APPDATA")/Thunderstore Mod Manager/DataFolder/LethalCompany/profiles/$PROFILE"
 RESULTS="$BASE/BepInEx/FiringTeamWipe-selftest.txt"
 STEAM="/c/Program Files (x86)/Steam/steam.exe"
-DLL="$REPO/src/FiringTeamWipePatcher/bin/Release/netstandard2.1/FiringTeamWipePatcher.dll"
+# the game test is only in Debug builds (release builds have no test code)
+DLL="$REPO/src/FiringTeamWipePatcher/bin/Debug/netstandard2.1/FiringTeamWipePatcher.dll"
 OUT="$REPO/results/$(date +%Y-%m-%d--%H-%M-%S)-$1"
 # tasklist's first line is blank when the game IS open, so search all of it
 running() { tasklist //FI "IMAGENAME eq Lethal Company.exe" //NH | grep -qi "lethal company"; }
 
 if running; then echo "Lethal Company is already open: not starting."; exit 2; fi
 [ -d "$BASE/BepInEx/core" ] || { echo "No profile called $PROFILE."; exit 2; }
-[ -f "$DLL" ] || { echo "Build the mod first."; exit 2; }
+dotnet build -c Debug "$(cygpath -w "$REPO/src/FiringTeamWipePatcher")" -v q -nologo || { echo "The Debug build failed: not starting."; exit 2; }
+[ -f "$DLL" ] || { echo "No Debug build."; exit 2; }
 FREE=$(powershell -NoProfile -Command "[int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024)" | tr -d '\r')
 echo "Memory free: $FREE MB"
 [ "$FREE" -ge 5500 ] || { echo "Not enough memory free: not starting."; exit 3; }

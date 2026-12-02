@@ -1,8 +1,9 @@
 """python -I tools/package_release.py
-Builds the Thunderstore package release/Firing_And_Team_Wipe_Patcher-<version>.zip. It never posts anything. Build the mod first:
-dotnet build -c Release src/FiringTeamWipePatcher
+Builds the mod in Release, checks the DLL has no test code, then makes the Thunderstore package
+release/Firing_And_Team_Wipe_Patcher-<version>.zip. It never posts anything. With --check it stops before making the zip.
 
-The store page is README.md, with badges and a YouTube note added, so the two always match."""
+The store page is README.md, with badges added, the Building section left out, and the Testing section cut down to a short note that
+links to TESTING.md (no test tables on Thunderstore)."""
 import glob
 import json
 import os
@@ -15,6 +16,15 @@ import zipfile
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NAME, REPO = 'Firing_And_Team_Wipe_Patcher', 'https://github.com/9-7-8/LC_FiringAndTeamWipePatcher'
 WARNING = "**This hasn't been tested with more than one player.**"
+TESTING_NOTE = f"""
+## Testing
+**Nobody has played it by hand yet, and multiplayer hasn't been tested.** So far there are only our own automated checks, each with
+one player on Lethal Company v81: 66 game runs on 2026-11-30 and 2026-12-01. They put each supported mod in charge in turn, picked
+every team wipe and firing choice as at the terminal, and counted what was left in the ship and the save. The tables above say how
+each mod was checked. Every run is listed in [TESTING.md on GitHub]({REPO}/blob/main/TESTING.md).
+"""
+# test code that must never be in a release build (Runner is the plugin's own coroutine host, not test code)
+TEST_WORDS = ('SelfTest', 'TestLog')
 
 
 def at(*parts):
@@ -54,6 +64,10 @@ page = readme.replace('# Firing & Team Wipe Patcher\n\n', f'# Firing & Team Wipe
 # players don't need to build it
 start, end = page.index('\n## Building\n'), page.index('\n## Licence\n')
 page = page[:start] + page[end:]
+# no test tables on Thunderstore: a short note instead, with a link to every run on GitHub
+start, end = page.index('\n## Testing\n'), page.index('\n## Other mods in the tests\n')
+page = page[:start] + TESTING_NOTE + page[end:]
+need('<details>' not in page and 'Every test run' not in page and '### Checks' not in page, 'the store page still has a test table')
 
 manifest = {
     'name': NAME,
@@ -67,8 +81,21 @@ with open(at('release', 'icon.png'), 'rb') as f:
     need(struct.unpack('>II', f.read(24)[16:24]) == (256, 256), 'the icon must be 256x256')
 
 dll = os.path.join(src, 'bin', 'Release', 'netstandard2.1', 'FiringTeamWipePatcher.dll')
+need(subprocess.run(['dotnet', 'build', '-c', 'Release', src, '-v', 'q', '-nologo']).returncode == 0, 'the Release build failed')
 for f in glob.glob(os.path.join(src, '*.cs')) + glob.glob(os.path.join(src, '*.csproj')) + [os.path.join(src, 'roster.json')]:
     need(os.path.getmtime(dll) >= os.path.getmtime(f), f'build again: {os.path.basename(f)} is newer than the DLL')
+
+# no test harness in a release build (Thunderstore's rule): the game test is only in Debug builds
+ilspy = os.path.join(os.path.expanduser('~'), '.dotnet', 'tools', 'ilspycmd')
+listing = subprocess.run([ilspy, '-l', 'c', dll], capture_output=True, text=True, check=True).stdout
+classes = [line.split(None, 1)[1] for line in listing.splitlines() if line.startswith('Class ')]
+need('FiringTeamWipePatcher.Plugin' in classes, 'ilspycmd listed no classes: ' + listing)
+test_code = [c for c in classes if any(w in c for w in TEST_WORDS)]
+need(not test_code, 'the release DLL has test code: ' + ', '.join(test_code))
+print(f'no test code in the release DLL ({len(classes)} classes)')
+if '--check' in sys.argv:
+    print(page[page.index('\n## Testing\n'):page.index('\n## Other mods in the tests\n')])
+    sys.exit(0)
 
 out = at('release', f'{NAME}-{version}.zip')
 inside = 'BepInEx/plugins/FiringTeamWipePatcher/FiringTeamWipePatcher.dll'

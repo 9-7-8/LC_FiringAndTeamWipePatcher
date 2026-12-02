@@ -30,7 +30,11 @@ namespace FiringTeamWipePatcher
             Settings.Bind(Config);
             LethalConfigSupport.TryRegister(Config, "Makes firing and team-wipe mods work together. Does nothing on its own; most choices are made at the ship terminal.", Logger,
                 "General/Enabled", "Terminal/Access", "Terminal/RequirePin", "Terminal/Pin", "Terminal/OnlyAtStartOfRun");
-            if (!SelfTest.Control) Safety.Setup(new Harmony(Guid)); // without our patches, nothing else is changed
+#if DEBUG
+            // the game test's control run: without our patches, nothing else is changed
+            if (!SelfTest.Control)
+#endif
+            Safety.Setup(new Harmony(Guid));
             Menu.Register(); // even if it's off, because the menu says why
             // the game destroys the object this plugin is on, so this needs its own
             var go = new GameObject("FiringTeamWipePatcher.Runner") { hideFlags = HideFlags.HideAndDontSave };
@@ -39,7 +43,9 @@ namespace FiringTeamWipePatcher
             runner.StartCoroutine(Support.ShowWarnings());
             runner.StartCoroutine(Splitting.Watch());
             runner.StartCoroutine(GuestSettings.Watch());
-            if (SelfTest.Wanted) SelfTest.Start(runner);
+#if DEBUG
+            if (SelfTest.Wanted) SelfTest.Start(runner); // the game test is only in Debug builds
+#endif
             Log.LogInfo($"{Name} {Version} loaded");
         }
     }

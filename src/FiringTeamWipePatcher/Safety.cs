@@ -37,7 +37,9 @@ namespace FiringTeamWipePatcher
                 foreach (var t in classes)
                 {
                     doing = "adding " + t.FullName;
+#if DEBUG
                     if (SelfTest.Broken && t == classes[classes.Count - 1]) throw new InvalidOperationException("the self-test broke this on purpose");
+#endif
                     harmony.CreateClassProcessor(t).Patch();
                 }
             }

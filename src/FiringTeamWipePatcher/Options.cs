@@ -90,7 +90,7 @@ namespace FiringTeamWipePatcher
                     (mod, at) => OtherMods.Setting(mod, at)?.Entry.GetSerializedValue(),
                     (mod, at, value) => OtherMods.Setting(mod, at) is Found f ? OtherMods.Tidy(f.Entry, value) : null,
                     e => Deciders.Ready(e.Status), Connections.Works, Deciders.NormalReady(when),
-                    separate, (entry, mod) => Splitting.CanWork && (SelfTest.Untested || entry.Split.Tested.Contains(mod ?? Deciders.NormalGame.Owner))),
+                    separate, (entry, mod) => Splitting.CanWork && (Deciders.TestingUntested || entry.Split.Tested.Contains(mod ?? Deciders.NormalGame.Owner))),
             };
         }
 
