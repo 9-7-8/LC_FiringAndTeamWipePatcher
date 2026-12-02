@@ -170,7 +170,7 @@ Before a supported mod can decide, this mod checks whether its patches use game 
 For mods it doesn't support, the host only gets a warning (that part isn't tested). It only checks each patch's own code.
 
 ## Testing
-**Help test it with two players:** [how to test](test-logs/HOW-TO-TEST.html) (download it and open it in a browser) gives the mods to install, who does what, and where to send the logs.
+**Help test it with two players:** [how to test](https://9-7-8.github.io/LC_FiringAndTeamWipePatcher/test-logs/HOW-TO-TEST.html) gives the mods to install, who does what, and where to send the logs.
 
 These are **our own automated checks**, not proof that it works in play: the mod's test mode drives the game by itself. They all ran
 on Lethal Company **v81** with BepInEx 5.4.23.5, on one Windows PC, with **one player**. **Nobody has played with it by hand yet, and
