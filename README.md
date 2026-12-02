@@ -169,6 +169,61 @@ The menu never offers these mods' choices.
 Before a supported mod can decide, this mod checks whether its patches use game code that's gone. If they do, they're kept off.
 For mods it doesn't support, the host only gets a warning (that part isn't tested). It only checks each patch's own code.
 
+## Testing
+Every test was an **automated game test** on Lethal Company **v81** with BepInEx 5.4.23.5, on one Windows PC, with **one player**.
+**Multiplayer hasn't been tested.** Nobody has played with it by hand. There were 65 game runs on 2026-11-30, while 0.1.0 was being made,
+and one more on 2026-12-01 for 0.1.1. The per-mod tables above say what each run proved for each mod.
+
+### How a test run works
+1. `sh tools/selftest.sh <test>` copies the whole save folder first (`tools/save_guard.py`), then starts the game through Steam in one of
+   its own `FTWP-` test profiles. It refuses to start if the game is already open.
+2. The mod's test mode (`--ftwp-selftest`) hosts a LAN lobby on its own test save. It puts 10 scrap and 10 gear in the ship, and
+   for some tests a Television, a Table, a Teleporter and a Hazard suit.
+3. It picks each choice with the same code the terminal menu uses. `strict` only allows choices marked as tested, as in normal play.
+4. **Team wipe:** it lands on Experimentation (no weather), kills the only player, and waits until the player is alive in orbit.
+   **Fired:** it sets a full deadline, starts the firing, and waits until it's over and the quotas are reset.
+5. It counts what's left, checks that kept things are inside the ship, and for furniture and suits also checks the save file. Where a
+   mod rolls dice, each result is compared with that mod's own log.
+6. The game quits by itself. The results file, `LogOutput.log` and `Player.log` are read after every run. The saves are put back and
+   compared with the copy and with a backup made before any tests.
+
+Checks that don't open the game also passed before release: the planner (78 of 78), patch order (79 of 79), the roster and README
+checks, and `tools/health_test`, which looks for missing game code in mods' DLLs.
+
+### Runs
+The last run of each test before release, with the earlier failures that were fixed. "Release build" means the exact DLL in the 0.1.0 zip.
+
+| Test | Profile (mods installed) | What's checked | Last result | Earlier failures |
+|---|---|---|---|---|
+| alone | FTWP-Alone: only this mod and Interactive Terminal API (and InputUtils) | It changes nothing on its own: team wipe loses all scrap and keeps gear, being fired loses everything | 18/18, release build (2026-11-30); 18/18 on 0.1.1 (2026-12-01) | None |
+| control | FTWP-All, 37 other mods, with our patches off | What the mods do by themselves (they conflict) | 12/12 | None |
+| each | FTWP-All | Each mod put in charge in turn | 97/97, release build | LCNoPropsLost and SafeSoloScrap saved nothing with Scrap Insurance installed: fixed, see Fixes |
+| noinsurance | FTWP-All without Scrap Insurance | LCNoPropsLost and SafeSoloScrap without it | 29/29, release build | None |
+| connect | FTWP-All | The Scrap Insurance fixes, before and after buying insurance | 48/48, release build | None |
+| menu-wipe | FTWP-All | Every team wipe choice, picked as at the terminal | 88/88, strict | LethalWashing kept gear Save Our Loot should lose: fixed. One test mistake in reading the random rolls, fixed |
+| menu-fired | FTWP-All | Every fired choice, and where furniture ends up | 164/164, strict | 8 checks expected old results (the mod did what the menu said); the test was updated |
+| menu-split | FTWP-All | Scrap and gear chosen separately when fired (13 combinations) | 308/308, strict, release build | PersistentPurchasesRewritten put unmoved furniture outside the ship: fixed. One wrong expectation in the test, fixed |
+| owned | FTWP-One: NoDeathDespawn and KeepFurniture | Furniture, suits and ship upgrades lost separately (9 combinations), and the save | 229/229, strict (build before release) | One test setup mistake, fixed |
+| one | FTWP-One | NoDeathDespawn and KeepFurniture only | 69/69, strict, release build | None |
+| two | FTWP-Two: NoDeathDespawn, Lethal Company Enhancer, KeepUnlocks | A few mods only; 50% results compared with their rolls | 52/52, strict, release build | The profile was missing a library CSync needs; added and run again |
+| more | FTWP-More: FTWP-All plus Lethal Company Enhancer, ConfigurableWipe, DontLoseAllScrap | Those three mods | 41/41, strict, release build | ConfigurableWipe froze the round, and the game was stopped. Now found and kept off (see Mods that can't be used) |
+| extras | FTWP-All, with Company R&D 0.5.3 and Lategame Upgrades 3.14.3 | Their fired settings, each changing only its own thing | 64/64, strict, release build | None |
+| guest | FTWP-All | Host settings used by a guest, with a made-up guest (no second player) | 37/37, strict, release build | ScienceBird Tweaks didn't finish loading (see the warning above). Its two settings were turned off and the main tests run again |
+| terminal | FTWP-All | The real ship terminal, who can make changes, and the PIN (one player and a made-up guest, no real key presses) | 47/47, strict, release build | None |
+| errors | FTWP-All plus a small pretend mod | A mod we don't know, and an error in our own code | 27/27, strict, release build | None |
+| broken | FTWP-All | Our own startup failing partway | 18/18, strict, release build | None |
+
+FTWP-All also has the [other mods in the tests](#other-mods-in-the-tests) below.
+
+### Not tested
+- **More than one player.** Guests were only stood in for by the test.
+- The LethalConfig menu (0.1.1) in the game. The 0.1.1 run didn't have LethalConfig installed.
+- Reloading a save after being fired, and items in Self Sorting Storage's smart cupboard.
+- Real key presses at the terminal, and how the menu looks.
+- Landing on moons other than Experimentation, other mod versions, and a full modpack: it's in two large packs, but hasn't been run in them.
+- Everything marked "Installed only", "Code and scan", "Code only" or "not tested" in the tables above.
+- Furniture and suits from other mods.
+
 ## Other mods in the tests
 **Installed only:** we didn't test what these do. Not every test had all of them, and most are only there because other mods need
 them. Being listed doesn't mean we support them.
