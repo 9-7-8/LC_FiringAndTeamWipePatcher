@@ -20,6 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LINK = 'https://thunderstore.io/c/lethal-company/p/'
 # mods that aren't in the roster -> their pages
 NEEDED = {'WhiteSpike.InteractiveTerminalAPI': 'WhiteSpike/Interactive_Terminal_API'}
+OPTIONAL = {'ainavt.lc.lethalconfig': 'AinaVT/LethalConfig'}   # soft dependencies: the README links them; no tested version required
 CHOICES, FIXES, SPLIT, GUESTS, BROKEN = '## Choices', '## Fixes', '## Separate choices', '## Settings for guests', "## Mods that can't be used"
 problems = []
 
@@ -53,9 +54,16 @@ entries = [(line, e) for line in lines for e in (line['by'] if line['kind'] == '
 for name, m in mods.items():
     if m['page'] not in linked:
         problems.append(f"{name}: the README doesn't link to {m['page']}")
-needed = set(re.findall(r'BepInDependency\("([^"]+)"', read('src', 'FiringTeamWipePatcher', 'Plugin.cs')))
+plugin = read('src', 'FiringTeamWipePatcher', 'Plugin.cs')
+needed = set(re.findall(r'BepInDependency\("([^"]+)"\)', plugin))
+optional = set(re.findall(r'BepInDependency\("([^"]+)", BepInDependency\.DependencyFlags\.SoftDependency\)', plugin))
 if needed != set(NEEDED):
     problems.append(f'the mods it needs have changed: {sorted(needed ^ set(NEEDED))}')
+if optional != set(OPTIONAL):
+    problems.append(f'its optional mods have changed: {sorted(optional ^ set(OPTIONAL))}')
+for page in OPTIONAL.values():
+    if page not in linked:
+        problems.append(f"the README doesn't link to {page}")
 for page in NEEDED.values():
     if page not in linked:
         problems.append(f"the README doesn't link to {page}")

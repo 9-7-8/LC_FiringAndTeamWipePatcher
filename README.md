@@ -196,6 +196,8 @@ them. Being listed doesn't mean we support them.
 ## What it needs
 [Interactive Terminal API](https://thunderstore.io/c/lethal-company/p/WhiteSpike/Interactive_Terminal_API/) (tested with 1.3.3).
 
+Optional: [LethalConfig](https://thunderstore.io/c/lethal-company/p/AinaVT/LethalConfig/) shows every setting in its in-game menu (from 0.1.1; built against 1.4.6, **not tested in the game yet**). Without it, nothing changes.
+
 ## We'd love to see it in a video!
 **We'd love to see our mods in YouTube videos!** If you use one, please [open an issue on GitHub](https://github.com/9-7-8/LC_FiringAndTeamWipePatcher/issues/new)
 and leave us a comment with the link, so we can watch it.

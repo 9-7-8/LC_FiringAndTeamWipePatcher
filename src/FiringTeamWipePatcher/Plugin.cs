@@ -17,16 +17,19 @@ namespace FiringTeamWipePatcher
     /// <summary>Makes other mods that change what's lost when everyone dies, or when the crew is fired, work together. It has no
     /// rules of its own, and does nothing without those mods.</summary>
     [BepInPlugin(Guid, Name, Version)]
+    [BepInDependency("ainavt.lc.lethalconfig", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("WhiteSpike.InteractiveTerminalAPI")]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.firingteamwipepatcher", Name = "Firing & Team Wipe Patcher", Version = "0.1.0";
+        public const string Guid = "nine78.firingteamwipepatcher", Name = "Firing & Team Wipe Patcher", Version = "0.1.1";
         internal static ManualLogSource Log;
 
         void Awake()
         {
             Log = Logger;
             Settings.Bind(Config);
+            LethalConfigSupport.TryRegister(Config, "Makes firing and team-wipe mods work together. Does nothing on its own; most choices are made at the ship terminal.", Logger,
+                "General/Enabled", "Terminal/Access", "Terminal/RequirePin", "Terminal/Pin", "Terminal/OnlyAtStartOfRun");
             if (!SelfTest.Control) Safety.Setup(new Harmony(Guid)); // without our patches, nothing else is changed
             Menu.Register(); // even if it's off, because the menu says why
             // the game destroys the object this plugin is on, so this needs its own
