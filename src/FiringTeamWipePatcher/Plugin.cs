@@ -21,7 +21,7 @@ namespace FiringTeamWipePatcher
     [BepInDependency("WhiteSpike.InteractiveTerminalAPI")]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.firingteamwipepatcher", Name = "Firing & Team Wipe Patcher", Version = "0.1.1";
+        public const string Guid = "nine78.firingteamwipepatcher", Name = "Firing & Team Wipe Patcher", Version = "0.1.2";
         internal static ManualLogSource Log;
 
         void Awake()

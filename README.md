@@ -177,7 +177,8 @@ For mods it doesn't support, the host only gets a warning (that part isn't teste
 These are **our own automated checks**, not proof that it works in play: the mod's test mode drives the game by itself. They all ran
 on Lethal Company **v81** with BepInEx 5.4.23.5, on one Windows PC, with **one player**. **Nobody has played with it by hand yet, and
 multiplayer hasn't been tested.** There were 65 game runs on 2026-11-30, while 0.1.0 was being made,
-and one more on 2026-12-01 for 0.1.1. The per-mod tables above say what each run proved for each mod.
+and one more on 2026-12-01 for 0.1.1. 0.1.2 is the same code as 0.1.1 without the test code (now only in Debug builds); the 0.1.2
+release DLL hasn't been run in the game. The per-mod tables above say what each run proved for each mod.
 
 ### How a test run works
 1. `sh tools/selftest.sh <test>` copies the whole save folder first (`tools/save_guard.py`), then starts the game through Steam in one of
