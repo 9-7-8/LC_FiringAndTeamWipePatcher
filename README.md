@@ -1,5 +1,10 @@
 # Firing & Team Wipe Patcher
 
+> [!WARNING]
+> **Deprecated (2026-12-03).** Firing & Team Wipe Patcher is no longer updated. It has been merged, with the other two harmonizers, into
+> **[Modpack Harmonizer](https://github.com/9-7-8/LC_ModpackHarmonizer)**, which does everything this mod did. Use that instead,
+> and don't install both: Modpack Harmonizer turns its own part off when it finds this one. This repository is archived (read-only).
+
 **A patch for modpacks, not a stand-alone mod.** Lethal Company has lots of mods that change what's kept or lost when **your
 whole team dies** or **you're fired**. With several installed, they often conflict. This is a multi-mod patcher that gets them
 working together, and lets you choose what happens at the ship's terminal.
