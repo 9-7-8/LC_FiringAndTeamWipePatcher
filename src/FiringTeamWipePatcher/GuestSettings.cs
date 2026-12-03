@@ -91,8 +91,10 @@ namespace FiringTeamWipePatcher
         static List<Borrowed> borrowed = new List<Borrowed>();
         static List<Sent> waiting;
 
-        /// <summary>For the self-test.</summary>
+#if DEBUG
+        /// <summary>For the game test (Debug builds only).</summary>
         internal static int Count => borrowed.Count;
+#endif
 
         /// <summary>Guests only. Nothing changes in the middle of an event, so it waits until it's over.</summary>
         internal static void Receive(List<Sent> sent) => waiting = sent;
@@ -224,7 +226,9 @@ namespace FiringTeamWipePatcher
             else if (File.Exists(FileName)) File.Delete(FileName);
         }
 
-        /// <summary>For the self-test: forgets everything that isn't in the file, as a crash would.</summary>
+#if DEBUG
+        /// <summary>For the game test (Debug builds only): forgets everything that isn't in the file, as a crash would.</summary>
         internal static void ForgetLikeACrash() => borrowed = new List<Borrowed>();
+#endif
     }
 }

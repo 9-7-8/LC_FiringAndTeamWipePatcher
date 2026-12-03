@@ -32,7 +32,8 @@ namespace FiringTeamWipePatcher
             }
         }
 
-        /// <summary>For the self-test, when everything is back on: what's different from the remembered order, or null.</summary>
+#if DEBUG
+        /// <summary>For the game test (Debug builds only), when everything is back on: what's different from the remembered order, or null.</summary>
         internal static string Difference()
         {
             foreach (var entry in places)
@@ -48,6 +49,7 @@ namespace FiringTeamWipePatcher
             }
             return places.Count == 0 ? "no order was remembered" : null;
         }
+#endif
 
         /// <summary>The patch, ready to go back in its original place. With runBefore, it also runs before that mod's patches,
         /// even if it didn't originally (see Connections).</summary>
