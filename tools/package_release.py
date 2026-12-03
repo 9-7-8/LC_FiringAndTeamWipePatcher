@@ -25,6 +25,8 @@ each mod was checked. Every run is listed in [TESTING.md on GitHub]({REPO}/blob/
 """
 # test code that must never be in a release build (Runner is the plugin's own coroutine host, not test code)
 TEST_WORDS = ('SelfTest', 'TestLog')
+# and in the decompiled code: the game test's command-line flags, messages and the helpers only it uses
+TEST_CODE = r'SelfTest|TestLog|--ftwp-|self-test|ForgetLikeACrash|IsChange|\bDifference\(|\bGuestSettings\.Count\b'
 
 
 def at(*parts):
@@ -92,6 +94,10 @@ classes = [line.split(None, 1)[1] for line in listing.splitlines() if line.start
 need('FiringTeamWipePatcher.Plugin' in classes, 'ilspycmd listed no classes: ' + listing)
 test_code = [c for c in classes if any(w in c for w in TEST_WORDS)]
 need(not test_code, 'the release DLL has test code: ' + ', '.join(test_code))
+code = subprocess.run([ilspy, dll], capture_output=True, text=True, encoding='utf8')
+need(code.returncode == 0 and 'class Plugin' in code.stdout, 'ilspycmd could not decompile the DLL: ' + code.stderr[-300:])
+found = sorted({m.group(0) for m in re.finditer(TEST_CODE, code.stdout)})
+need(not found, 'the release DLL has test code in it: ' + ', '.join(found))
 print(f'no test code in the release DLL ({len(classes)} classes)')
 if '--check' in sys.argv:
     print(page[page.index('\n## Testing\n'):page.index('\n## Other mods in the tests\n')])

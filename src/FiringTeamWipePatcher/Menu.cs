@@ -23,12 +23,14 @@ namespace FiringTeamWipePatcher
             Main();
         }
 
-        // for the self-test: the page as the terminal would draw it, and its lines
+#if DEBUG
+        // for the game test (Debug builds only): the page as the terminal would draw it, and its lines
         internal string Text => GetApplicationText();
         internal List<string> Names => currentCursorMenu.elements.Select(e => e.Name).ToList();
         internal void Pick(int line) => currentCursorMenu.elements[line].ExecuteAction();
         internal bool IsChange(int line) => changes.Contains(currentCursorMenu.elements[line]);
         readonly HashSet<CursorElement> changes = new HashSet<CursorElement>();
+#endif
 
         static CursorElement Line(string name, Action action) => CursorElement.Create(name, "", action);
 
@@ -49,8 +51,12 @@ namespace FiringTeamWipePatcher
             return lines;
         }
 
-        /// <summary>The self-test uses a saved copy, because building the menu takes a moment.</summary>
+#if DEBUG
+        /// <summary>The game test (Debug builds only) uses a saved copy, because building the menu takes a moment.</summary>
         internal static Func<List<Shown>> Source = Options.ForMenu;
+#else
+        static List<Shown> Source() => Options.ForMenu();
+#endif
 
         void Main()
         {
@@ -104,7 +110,9 @@ namespace FiringTeamWipePatcher
             if (pick.Off != "") return Line(text, () => { });
             if (pick.Changes.Count > 0) return Line(text, () => Confirm(option, pick));
             var line = Line(text, () => Change(option, pick));
+#if DEBUG
             changes.Add(line);
+#endif
             return line;
         }
 
